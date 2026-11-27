@@ -1,35 +1,143 @@
 import { callGeminiVerification } from './gemini-engine.js';
 
-// Zailtasunaren araberako erronken katalogoa (euskarazko pistekin eta euskal jokalarien erronkekin)
-const CHALLENGES = {
-  daily: [
-    { start: 'Lionel Messi', end: 'Raúl González', hint: 'Erronka Klasikoa: Izar argentinarretik kapitain zuri historikora.' },
-    { start: 'Nico Williams', end: 'Ronaldo Nazário', hint: 'Euskal Erronka: Lotu Athletic-eko izarra eta Fenomeno brasildarra.' },
-    { start: 'Lamine Yamal', end: 'Zinedine Zidane', hint: 'Belaunaldi ezberdinak: Lotu egungo harribitxia eta Zizou.' },
-    { start: 'Mikel Oyarzabal', end: 'Ronaldinho', hint: 'Realeko kapitainetik futbolaren irribarrera.' },
-    { start: 'Erling Haaland', end: 'Xabi Alonso', hint: 'Aurrelari norvegiarretik Tolosako maisura.' },
-    { start: 'Aritz Aduriz', end: 'Kylian Mbappé', hint: 'San Mameseko golegiletik egungo izarrera.' },
-    { start: 'Jude Bellingham', end: 'Thierry Henry', hint: 'Birminghametik Highburyko erregera.' }
-  ],
-  facil: [
-    { start: 'Lionel Messi', end: 'Cristiano Ronaldo', hint: 'Maila Erraza: Taldekide komun asko izan zituzten (Di María, Piqué, Dybala...).' },
-    { start: 'Nico Williams', end: 'Antoine Griezmann', hint: 'Maila Erraza: Selekzio edo LaLigako zubi errazak.' },
-    { start: 'Mikel Merino', end: 'Iker Casillas', hint: 'Maila Erraza: Espainiako Selekzioko belaunaldiak lotu.' },
-    { start: 'Robert Lewandowski', end: 'Xabi Alonso', hint: 'Maila Erraza: Bayern Munich-en bidea oso laburra da.' }
-  ],
-  medio: [
-    { start: 'Lamine Yamal', end: 'Aritz Aduriz', hint: 'Maila Ertaina: Lotu egungo belaunaldia eta Athletic-eko kondaira.' },
-    { start: 'Erling Haaland', end: 'Carles Puyol', hint: 'Maila Ertaina: Borussia Dortmund / Man City-tik Guardiolaren Barçara.' },
-    { start: 'Takefusa Kubo', end: 'Roberto Carlos', hint: 'Maila Ertaina: Realetik Real Madril historikora.' },
-    { start: 'Bukayo Saka', end: 'Kaká', hint: 'Maila Ertaina: Egungo Arsenaletik 2007ko Urrezko Baloira.' }
-  ],
-  leyenda: [
-    { start: 'Nico Williams', end: 'Diego Maradona', hint: 'Kondaira Maila: 2026tik 80/90eko hamarkadara. Ibilbide luzeko beteranoak beharko dituzu!' },
-    { start: 'Mikel Oyarzabal', end: 'Gabriel Batistuta', hint: 'Kondaira Maila: Zubietatik 90eko Serie A-ko Batigol-era.' },
-    { start: 'Erling Haaland', end: 'Romário', hint: 'Kondaira Maila: Norvegiatik 90eko aurrelari brasildar mitikora.' },
-    { start: 'Lamine Yamal', end: 'Paolo Maldini', hint: 'Kondaira Maila: Egungo Barçatik Milaneko kapitain betikora.' }
-  ]
-};
+// ============================================================================
+// SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
+// ============================================================================
+
+// 1. Egungo eta azken urteetako izarrak (2015-2026) — Euskal jokalariak barne
+const POOL_MODERN = [
+  'Lionel Messi', 'Cristiano Ronaldo', 'Kylian Mbappé', 'Erling Haaland',
+  'Lamine Yamal', 'Nico Williams', 'Mikel Oyarzabal', 'Jude Bellingham',
+  'Vinícius Júnior', 'Antoine Griezmann', 'Robert Lewandowski', 'Mohamed Salah',
+  'Kevin De Bruyne', 'Luka Modrić', 'Toni Kroos', 'Karim Benzema',
+  'Neymar Jr', 'Harry Kane', 'Bukayo Saka', 'Cole Palmer',
+  'Pedri', 'Gavi', 'Rodri Hernández', 'Mikel Merino',
+  'Takefusa Kubo', 'Iñaki Williams', 'Unai Simón', 'Álex Remiro',
+  'Martin Ødegaard', 'Zlatan Ibrahimović', 'Luis Suárez', 'Sergio Ramos',
+  'Gerard Piqué', 'Sergio Busquets', 'Jordi Alba', 'Thibaut Courtois',
+  'Manuel Neuer', 'Thomas Müller', 'Marco Reus', 'Paulo Dybala',
+  'Ángel Di María', 'Lautaro Martínez', 'Julián Álvarez', 'Achraf Hakimi',
+  'Bernardo Silva', 'Bruno Fernandes', 'Rafael Leão', 'Victor Osimhen',
+  'Khvicha Kvaratskhelia', 'Florian Wirtz', 'Jamal Musiala', 'Dani Carvajal'
+];
+
+// 2. Urrezko aro modernoa (2000-2016)
+const POOL_CLASSIC_2000S = [
+  'Andrés Iniesta', 'Xavi Hernández', 'Xabi Alonso', 'Iker Casillas',
+  'Carles Puyol', 'David Villa', 'Fernando Torres', 'Aritz Aduriz',
+  'Raúl González', 'Ronaldinho', 'Ronaldo Nazário', 'Zinedine Zidane',
+  'Thierry Henry', 'David Beckham', 'Wayne Rooney', 'Steven Gerrard',
+  'Frank Lampard', 'Didier Drogba', 'Samuel Eto\'o', 'Kaká',
+  'Andrea Pirlo', 'Gianluigi Buffon', 'Francesco Totti', 'Alessandro Del Piero',
+  'Paolo Maldini', 'Filippo Inzaghi', 'Andriy Shevchenko', 'Arjen Robben',
+  'Franck Ribéry', 'Bastian Schweinsteiger', 'Philipp Lahm', 'Miroslav Klose',
+  'Patrick Vieira', 'Dennis Bergkamp', 'Ruud van Nistelrooy', 'Robin van Persie',
+  'Wesley Sneijder', 'Luis Figo', 'Deco', 'Ricardo Carvalho',
+  'Roberto Carlos', 'Cafú', 'Rivaldo', 'Adriano Imperador',
+  'Carlos Tevez', 'Sergio Agüero', 'Javier Mascherano', 'Juan Román Riquelme',
+  'Diego Forlán', 'Cesc Fàbregas', 'David Silva', 'Joseba Etxeberria',
+  'Julen Guerrero', 'Xabi Prieto', 'Nihat Kahveci', 'Darko Kovačević'
+];
+
+// 3. Kondairak (80ko eta 90eko hamarkadak)
+const POOL_LEGENDS_80_90 = [
+  'Diego Maradona', 'Romário', 'Gabriel Batistuta', 'Roberto Baggio',
+  'Marco van Basten', 'Ruud Gullit', 'Frank Rijkaard', 'Ronald Koeman',
+  'Michael Laudrup', 'Hristo Stoichkov', 'Gheorghe Hagi', 'Lothar Matthäus',
+  'Jürgen Klinsmann', 'Franco Baresi', 'Javier Zanetti', 'Clarence Seedorf',
+  'Edgar Davids', 'Patrick Kluivert', 'Marcel Desailly', 'Laurent Blanc',
+  'Fabien Barthez', 'Eric Cantona', 'Ryan Giggs', 'Paul Scholes',
+  'Alan Shearer', 'Davor Šuker', 'Predrag Mijatović', 'Fernando Hierro',
+  'Pep Guardiola', 'Luis Enrique', 'Andoni Zubizarreta', 'Txiki Begiristain',
+  'José Mari Bakero', 'Julio Salinas', 'Bebeto', 'Dunga'
+];
+
+// Saio honetan dagoeneko atera diren bikoteak gordetzeko (ez errepikatzeko)
+const seenCombos = new Set();
+
+function pickRandomDistinct(poolA, poolB, maxTries = 40) {
+  for (let i = 0; i < maxTries; i++) {
+    const start = poolA[Math.floor(Math.random() * poolA.length)];
+    const end = poolB[Math.floor(Math.random() * poolB.length)];
+    if (start === end) continue;
+    const key = [start, end].sort().join('||');
+    if (!seenCombos.has(key)) {
+      seenCombos.add(key);
+      return { start, end };
+    }
+  }
+  // Fallback
+  const start = poolA[Math.floor(Math.random() * poolA.length)];
+  let end = poolB[Math.floor(Math.random() * poolB.length)];
+  if (start === end) end = poolB[(poolB.indexOf(start) + 1) % poolB.length];
+  return { start, end };
+}
+
+/**
+ * Erronka sortzailea zailtasunaren arabera (Milaka konbinazio desberdin)
+ */
+function generateRandomChallengeByDifficulty(difficulty) {
+  if (difficulty === 'facil') {
+    const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_MODERN);
+    return {
+      start,
+      end,
+      hint: `MAILA ERRAZA: ${start} ↔ ${end}`
+    };
+  }
+
+  if (difficulty === 'medio') {
+    const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_CLASSIC_2000S);
+    return {
+      start,
+      end,
+      hint: `MAILA ERTAINA: ${start} ↔ ${end}`
+    };
+  }
+
+  // 'leyenda'
+  const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_LEGENDS_80_90);
+  return {
+    start,
+    end,
+    hint: `KONDAIRA MAILA: ${start} ↔ ${end}`
+  };
+}
+
+/**
+ * Eguneko Erronka Deterministikoa (YYYY-MM-DD dataren araberako hazia)
+ * Egun bakoitzean erronka berri bat sortzen du urteko 365 egunetan,
+ * eta lagun guztiei erronka BERA ateratzen zaie egun horretan.
+ */
+function getDailyChallengeForToday() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const dateStr = `${yyyy}-${mm}-${dd}`;
+
+  // Hash deterministikoa datatik abiatuta
+  let hash = 2166136261;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash ^= dateStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const seed1 = Math.abs(hash);
+  const seed2 = Math.abs(Math.imul(hash ^ 0x9e3779b9, 16777619));
+
+  const combinedClassic = [...POOL_CLASSIC_2000S, ...POOL_LEGENDS_80_90];
+  const start = POOL_MODERN[seed1 % POOL_MODERN.length];
+  let end = combinedClassic[seed2 % combinedClassic.length];
+  if (start === end) {
+    end = combinedClassic[(seed2 + 7) % combinedClassic.length];
+  }
+
+  return {
+    start,
+    end,
+    hint: `🔥 EGUNEKO ERRONKA (${dateStr}): ${start} ↔ ${end}`
+  };
+}
 
 // Aplikazioaren egoera
 const state = {
@@ -88,11 +196,13 @@ function loadChallengeFromUrlOrDefault() {
     startPlayerInput.value = fromParam;
     endPlayerInput.value = toParam;
     state.intermediateSteps = [''];
-    challengeDescription.textContent = `🎯 Lagun batek partekatutako erronka: Lotu ${fromParam} eta ${toParam}.`;
+    challengeDescription.textContent = `🎯 LAGUNEN ERRONKA: ${fromParam} ↔ ${toParam}`;
   } else {
-    startPlayerInput.value = 'Lionel Messi';
-    endPlayerInput.value = 'Raúl González';
-    state.intermediateSteps = ['Andrés Iniesta', 'Iker Casillas'];
+    const daily = getDailyChallengeForToday();
+    startPlayerInput.value = daily.start;
+    endPlayerInput.value = daily.end;
+    state.intermediateSteps = [''];
+    challengeDescription.textContent = daily.hint;
   }
 }
 
@@ -210,17 +320,14 @@ function setupEventListeners() {
 
   document.getElementById('btnDailyChallenge').addEventListener('click', (e) => {
     setActiveChip(e.currentTarget);
-    const dayIndex = new Date().getDate() % CHALLENGES.daily.length;
-    applyChallenge(CHALLENGES.daily[dayIndex]);
+    applyChallenge(getDailyChallengeForToday());
   });
 
   document.querySelectorAll('[data-difficulty]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       setActiveChip(e.currentTarget);
       const diff = btn.dataset.difficulty;
-      const list = CHALLENGES[diff] || CHALLENGES.facil;
-      const randomItem = list[Math.floor(Math.random() * list.length)];
-      applyChallenge(randomItem);
+      applyChallenge(generateRandomChallengeByDifficulty(diff));
     });
   });
 
