@@ -40,23 +40,27 @@
           <span class="section-tag">JOKO MODUA</span>
           <h2>Aukeratu Erronka bat edo idatzi bi futbolari</h2>
         </div>
-        <div class="challenge-buttons">
-          <button id="btnDailyChallenge" class="btn-chip active">🔥 Eguneko Erronka</button>
-          <button class="btn-chip" data-difficulty="facil">🟢 Erraza</button>
-          <button class="btn-chip" data-difficulty="medio">🟡 Ertaina</button>
-          <button class="btn-chip" data-difficulty="leyenda">🔴 Kondaira</button>
-          <button id="btnShareChallenge" class="btn-chip btn-share-link" title="Kopiatu erronka honen esteka lagunei bidaltzeko">
-            🔗 Erronka Bota Lagunei
-          </button>
+        <div class="challenge-menu-grid">
+          <div class="challenge-row-main">
+            <button id="btnDailyChallenge" class="btn-chip active">🔥 Eguneko Erronka</button>
+            <button id="btnShareChallenge" class="btn-chip btn-share-link" title="Kopiatu erronka honen esteka lagunei bidaltzeko">
+              🔗 Erronka Bota Lagunei
+            </button>
+          </div>
+          <div class="challenge-row-levels">
+            <button class="btn-chip" data-difficulty="facil">🟢 Erraza</button>
+            <button class="btn-chip" data-difficulty="medio">🟡 Ertaina</button>
+            <button class="btn-chip" data-difficulty="leyenda">🔴 Kondaira</button>
+          </div>
         </div>
       </div>
-      <p id="challengeDescription" class="challenge-hint">
-        Lotu Hasierako Jokalaria eta Helmugako Jokalaria ahalik eta katebegi gutxien erabiliz.
-      </p>
     </section>
 
     <!-- Katearen Eraikitzailea -->
     <section class="chain-builder card">
+      <div id="challengeDescription" class="challenge-title-banner">
+        LOTU HASIERAKO JOKALARIA ETA HELMUGAKO JOKALARIA AHALIK ETA KATEBEGI GUTXIEN ERABILIZ
+      </div>
       <div class="builder-toolbar">
         <div class="steps-counter">
           Tarteko katebegiak: <strong id="intermediateCount">2</strong>

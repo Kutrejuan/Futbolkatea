@@ -109,7 +109,7 @@ function renderIntermediateSteps() {
 
     stepWrapper.innerHTML = `
       <div class="chain-node node-step">
-        <div class="node-badge badge-step">${index + 1}. KATEBEGIA</div>
+        <div class="node-badge badge-step">${index + 1}</div>
         <div class="node-input-wrap">
           <input
             type="text"
@@ -265,7 +265,7 @@ function setupEventListeners() {
 }
 
 function setActiveChip(activeBtn) {
-  document.querySelectorAll('.challenge-buttons .btn-chip').forEach((b) => {
+  document.querySelectorAll('.challenge-menu-grid .btn-chip').forEach((b) => {
     if (b.id !== 'btnShareChallenge') b.classList.remove('active');
   });
   activeBtn.classList.add('active');
