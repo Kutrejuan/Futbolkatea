@@ -1,0 +1,14 @@
+{
+  "name": "futbol-chain-ai",
+  "version": "1.0.0",
+  "description": "Juego de cadenas de futbolistas verificado por IA (Gemini + Google Search Grounding)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
