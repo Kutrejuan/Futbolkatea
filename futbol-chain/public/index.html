@@ -34,12 +34,15 @@
 
   <main class="container">
     <!-- Erronka Azkarren Barra -->
-    <section class="challenge-bar card">
-      <div class="challenge-header">
-        <div>
-          <span class="section-tag">JOKO MODUA</span>
-          <h2>Aukeratu Erronka bat edo idatzi bi futbolari</h2>
-        </div>
+    <section id="challengeCard" class="challenge-bar card">
+      <div class="challenge-top-row" id="btnToggleChallengeBox" title="Tolestu /Zabaldu">
+        <span class="section-tag">JOKO MODUA</span>
+        <button type="button" class="btn-collapse-toggle" aria-label="Tolestu edo zabaldu Joko Modua">
+          <span id="challengeToggleArrow">▲</span>
+        </button>
+      </div>
+      <div id="challengeCollapsibleBody" class="challenge-collapsible-body">
+        <h2 class="challenge-subtitle">Aukeratu Erronka bat edo idatzi bi futbolari</h2>
         <div class="challenge-menu-grid">
           <div class="challenge-row-main">
             <button id="btnDailyChallenge" class="btn-chip active">🔥 Eguneko Erronka</button>

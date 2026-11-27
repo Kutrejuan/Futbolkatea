@@ -318,6 +318,20 @@ function setupEventListeners() {
     stopVoiceRecognition();
   });
 
+  // Plegar / desplegar la caja de JOKO MODUA
+  const btnToggleChallengeBox = document.getElementById('btnToggleChallengeBox');
+  const challengeCollapsibleBody = document.getElementById('challengeCollapsibleBody');
+  const challengeToggleArrow = document.getElementById('challengeToggleArrow');
+  const challengeCard = document.getElementById('challengeCard');
+
+  if (btnToggleChallengeBox) {
+    btnToggleChallengeBox.addEventListener('click', () => {
+      const isCollapsed = challengeCollapsibleBody.classList.toggle('hidden');
+      challengeCard.classList.toggle('collapsed', isCollapsed);
+      challengeToggleArrow.textContent = isCollapsed ? '▼' : '▲';
+    });
+  }
+
   document.getElementById('btnDailyChallenge').addEventListener('click', (e) => {
     setActiveChip(e.currentTarget);
     applyChallenge(getDailyChallengeForToday());
