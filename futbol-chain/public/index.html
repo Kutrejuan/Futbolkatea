@@ -35,7 +35,12 @@
   <main class="container">
     <!-- Erronka Azkarren Barra -->
     <section id="challengeCard" class="challenge-bar card">
-      <div class="challenge-top-row" id="btnToggleChallengeBox" title="Tolestu /Zabaldu">
+      <div
+        class="challenge-top-row"
+        id="btnToggleChallengeBox"
+        title="Tolestu / Zabaldu"
+        onclick="const body = document.getElementById('challengeCollapsibleBody'); const card = document.getElementById('challengeCard'); const arrow = document.getElementById('challengeToggleArrow'); const collapsed = body.classList.toggle('hidden'); card.classList.toggle('collapsed', collapsed); arrow.textContent = collapsed ? '▼' : '▲';"
+      >
         <span class="section-tag">JOKO MODUA</span>
         <button type="button" class="btn-collapse-toggle" aria-label="Tolestu edo zabaldu Joko Modua">
           <span id="challengeToggleArrow">▲</span>
@@ -251,6 +256,6 @@
   <!-- Jakinarazpenen Toast-a -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </body>
 </html>
