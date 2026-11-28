@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js?v=7';
+import { callGeminiVerification } from './gemini-engine.js?v=8';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
@@ -509,6 +509,14 @@ async function handleVerifyChain() {
 
   const startPlayer = startPlayerInput.value.trim();
   const endPlayer = endPlayerInput.value.trim();
+
+  // Katebegi kutxa bat hutsik utzi badu erabiltzaileak, abisatu (edo ezabatzeko eskatu)
+  const hasEmptyBox = state.intermediateSteps.some((s) => s.trim() === '');
+  if (state.intermediateSteps.length > 0 && hasEmptyBox) {
+    showToast('⚠️ Bete tarteko katebegiaren kutxa (edo ezabatu 🗑️ botoiarekin zuzenean lotu nahi badituzu).');
+    return;
+  }
+
   const middlePlayers = state.intermediateSteps.map((s) => s.trim()).filter(Boolean);
 
   if (!startPlayer || !endPlayer) {

@@ -140,8 +140,11 @@ ${HISTORICAL_BRIDGE_HUBS}
    - Jokalari baten Wikipediako Infobox-ean klub bat EZ bada agertzen, jokalari horrek EZ du klub horretan jokatu! (Adibidez: Mohamed Salah-k INOIZ EZ du FC Barcelonan jokatu; Xavi Hernándezek 1998an egin zuen debuta FC Barcelonako lehen taldean eta José Mari Bakerok 1996an utzi zuen Barça, beraz Xavik eta Bakerok EZ zuten inoiz bat egin!).
 2. GARAI GUZTIAK DIRA BALIOZKOAK (1950 - 2026):
    - Jokalariek futbolaren historiako edozein urtetan (1950etik 2026/27ra) bat egin ahal izan dute Klub ofizial bereko LEHEN TALDEAN denboraldi berean, edo SELEKZIO NAZIONAL ABSOLUTU berean urte berean.
-3. "steps" ZERRENDA DERRIGORREZKOA DA:
-   - "steps" array-ak DERRIGORREZ izan behar ditu ${pairsList.length} elementu (bikote bakoitzeko bat).
+3. "steps" ZERRENDA ETA "correctedChain" (ERABILTZAILEAREN KATEA BAKARRIK!):
+   - Erabiltzaileak ${chain.length} jokalari bidali ditu: ${formattedChain}.
+   - "correctedChain"-ek DERRIGORREZ ${chain.length} jokalari horiek bakarrik izan behar ditu (INOIZ EZ sartu zure optimalPath-eko zubi-jokalariak "correctedChain"-en edo "steps"-en!).
+   - "steps" array-ak DERRIGORREZ izan behar ditu zehazki ${pairsList.length} elementu (goiko "AZTERTU BEHARREKO LOTURAK" zerrendako bikote bakoitzeko bat).
+   - "allValid" SOILIK izango da true baldin eta erabiltzailearen ${pairsList.length} lotura horiek guztiak true badira! (Adibidez, erabiltzaileak tarteko katebegirik jarri ez badu eta "${startPlayer}" <-> "${endPlayer}" zuzenean taldekide izan ez badira, "steps"[0].valid = false eta "allValid" = false izan BEHAR dira!).
 4. BIDERIK MOTZENA (OPTIMAL PATH) — %100 EGIAZTATUA IZAN BEHAR DA:
    - Proposatu "${startPlayer}" eta "${endPlayer}" lotzeko katerik motzena.
    - KONTUZ!: "optimalPath"-en jartzen duzun lotura bakoitza %100 ERREALA izan behar da!
@@ -321,7 +324,12 @@ async function callGroqVerification(prompt, chain, apiKey) {
   const firstPass = await callSingleGroqPrompt(prompt, apiKey);
   let finalResult = firstPass.parsed;
 
-  // 2. DOUBLE-CHECK VAR: Bide optimoak jokalari berriak baditu, haien Wikipedia deskargatu eta bide optimoa auditatu!
+  // 2. Mantendu BETI erabiltzailearen katearen epaia (allValid = steps guztiak valid diren)
+  if (Array.isArray(finalResult.steps) && finalResult.steps.length > 0) {
+    finalResult.allValid = finalResult.steps.every((s) => Boolean(s.valid));
+  }
+
+  // 3. DOUBLE-CHECK VAR: Bide optimoak jokalari berriak baditu, haien Wikipedia deskargatu eta bide optimoa BAINO EZ auditatu!
   try {
     const optChain = finalResult?.optimalPath?.chain || [];
     if (optChain.length >= 2) {
@@ -338,11 +346,17 @@ async function callGroqVerification(prompt, chain, apiKey) {
       );
       const secondPass = await callSingleGroqPrompt(auditPrompt, apiKey);
       if (secondPass?.parsed?.optimalPath?.chain?.length >= 2) {
+        // SOILIK optimalPath eguneratu; INOIZ EZ ukitu erabiltzailearen steps edo allValid!
         finalResult.optimalPath = secondPass.parsed.optimalPath;
       }
     }
   } catch (_) {
     // Auditak huts egiten badu, lehenengo emaitza mantendu
+  }
+
+  // Ziurtatu berriro allValid bat datorrela erabiltzailearen steps-ekin
+  if (Array.isArray(finalResult.steps) && finalResult.steps.length > 0) {
+    finalResult.allValid = finalResult.steps.every((s) => Boolean(s.valid));
   }
 
   return {
