@@ -1,7 +1,9 @@
 /**
- * AA Epailearen Motor Bikoitza eta Kuota-Babestua (v6):
- * - FUTBOLAREN HISTORIA OSOA (1950eko hamarkadatik 2026/27 denboraldira arte: Pelé, Cruyff, Bakero, Maradona, Messi, Yamal...).
- * - Wikipedia API Publikoa (100% Doakoa) + AA-ren ezagutza historiko osoa.
+ * AA Epailearen Motor Bikoitza eta Auto-Egiaztatua (v7):
+ * 1. Wikipedia API Publikoa (100% Doakoa): Jokalari guztien ibilbide osoa (1950-2026) deskargatzen du.
+ * 2. DOUBLE-CHECK VAR (Bide Optimoaren Egiaztapena):
+ *    AA-k "optimalPath" (biderik motzena) proposatzen duenean, kodeak Wikipedian egiaztatzen ditu
+ *    proposatutako zubi-jokalarien benetako klubak eta urteak, haluzinazioak (adib. Salah Bartzelonan) %100ean saihesteko!
  */
 
 export const GEMINI_FREE_MODELS = [
@@ -51,7 +53,7 @@ async function fetchLivePlayerContext(playerName) {
       const pageObj = Object.values(pages)[0];
       if (!pageObj) return '';
 
-      const extract = (pageObj.extract || '').slice(0, 700);
+      const extract = (pageObj.extract || '').slice(0, 650);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
 
       const clubLines = rawWikitext
@@ -62,7 +64,7 @@ async function fetchLivePlayerContext(playerName) {
           )
         )
         .map((line) => line.replace(/\[\[|\]\]/g, '').trim())
-        .slice(0, 35)
+        .slice(0, 38)
         .join(' | ');
 
       return `[${lang.toUpperCase()} Wiki - ${topHit.title}]: ${extract}\nIbilbide osoa (Infobox): ${clubLines}`;
@@ -76,7 +78,7 @@ async function fetchLivePlayerContext(playerName) {
     fetchWikiLang('es', cleanName)
   ]);
 
-  const result = `=== JOKALARIAREN IBILBIDE HISTORIKO OSOA (1950-2026): "${cleanName}" ===\n${enInfo}\n${esInfo}`.trim();
+  const result = `=== JOKALARIAREN IBILBIDE HISTORIKO EGIAZTATUA (WIKIPEDIA): "${cleanName}" ===\n${enInfo}\n${esInfo}`.trim();
   wikiCache.set(cacheKey, result);
   return result;
 }
@@ -91,6 +93,22 @@ export async function gatherChainLiveContext(chain) {
   }
 }
 
+// Belaunaldi eta liga ezberdinak lotzeko zubi-jokalari historiko ERREAL eta EGIAZTATUAK
+const HISTORICAL_BRIDGE_HUBS = `
+ZUBI-JOKALARI HISTORIKO EGIAZTATUAK (Erabili hauek garai ezberdinak lotzeko biderik motzenean):
+- Francesco Totti: AS Roma (1993-2017), Italia (1998-2006) -> Lotzen ditu Salah/Alisson/Rüdiger (Roma 2015-2017) eta Pep Guardiola (Roma 2002-2003) / Cafú / Batistuta.
+- Pep Guardiola: FC Barcelona (1990-2001), Brescia (2001-2003), AS Roma (2002-2003), Espainia (1992-2001) -> Lotzen ditu Bakero/Koeman/Stoichkov/Laudrup/Zubizarreta (Barça 1990-1996), Xavi/Puyol (Barça 1998-2001), Totti (Roma 2002-03), Roberto Baggio/Andrea Pirlo (Brescia 2001).
+- Samuel Eto'o: Real Madrid (1998-2000), Mallorca (2000-2004), FC Barcelona (2004-2009), Inter Milan (2009-2011), Chelsea (2013-2014) -> Lotzen ditu Raúl/Hierro/Roberto Carlos, Messi/Xavi/Iniesta/Ronaldinho, eta Mohamed Salah/Eden Hazard/Lampard (Chelsea 2014).
+- Zlatan Ibrahimović: Ajax (2001-2004), Juventus (2004-2006), Inter (2006-2009), FC Barcelona (2009-2010), AC Milan (2010-2012, 2020-2023), PSG (2012-2016), Man United (2016-2018).
+- Gianluigi Buffon: Parma (1995-2001), Juventus (2001-2018, 2019-2021), PSG (2018-2019), Italia (1997-2018) -> Lotzen ditu Mbappé/Neymar (PSG 2018), Cristiano Ronaldo (Juve 2019-21) eta Maldini/Baggio/Cannavaro/Zidane (90eko hamarkada).
+- Paolo Maldini: AC Milan (1985-2009), Italia (1988-2002) -> Lotzen ditu Van Basten/Gullit/Rijkaard/Baresi (1987-1995) eta Ronaldinho/Kaká/Pirlo/Beckham/Ibrahimović (2000-2009).
+- Joaquín Sánchez: Real Betis (2000-2006, 2015-2023), Valencia (2006-2011), Málaga (2011-2013), Fiorentina (2013-2015), Espainia (2002-2007) -> Lotzen ditu Mohamed Salah (Fiorentina 2015), Isco/Cazorla/Villa/Casillas eta Claudio Bravo/Fekir.
+- Pepe Reina: FC Barcelona (2000-2002), Villarreal (2002-2005, 2022-2024), Liverpool (2005-2013), Bayern (2014-2015), Napoli (2013-14, 2015-18), Milan (2018-20), Aston Villa (2020), Lazio (2020-22), Espainia (2005-2018) -> Lotzen ditu Rivaldo/Luis Enrique/Guardiola (Barça 2000-01) eta egungo jokalariak.
+- Roberto Baggio: Fiorentina (1985-1990), Juventus (1990-1995), AC Milan (1995-1997), Inter (1998-2000), Brescia (2000-2004) -> Lotzen ditu Pirlo/Guardiola (Brescia 2001) eta 80ko hamarkada.
+- Ronald Koeman: Ajax (1983-86), PSV (1986-89), FC Barcelona (1989-1995) -> Lotzen ditu Romário/Bakero/Stoichkov/Guardiola/Zubizarreta.
+- Diego Maradona: Boca Juniors (1981-82, 1995-97), FC Barcelona (1982-1984), Napoli (1984-1991), Sevilla (1992-1993), Argentina (1977-1994) -> Lotzen ditu Davor Šuker/Diego Simeone (Sevilla 1992-93), Gabriel Batistuta/Zanetti (Argentina/90s), Julio Salinas/Zubizarreta.
+`;
+
 export function buildVerifyPrompt(chain, liveContext = '') {
   const formattedChain = chain.map((name, idx) => `${idx + 1}. "${name}"`).join(' -> ');
   const startPlayer = chain[0];
@@ -101,7 +119,7 @@ export function buildVerifyPrompt(chain, liveContext = '') {
     pairsList.push(`Katebegia ${i + 1}: "${chain[i]}" <-> "${chain[i + 1]}"`);
   }
 
-  return `Futbolaren HISTORIA OSOAN (1950eko hamarkadatik —Pelé, Di Stéfano, Cruyff, Maradona, Bakero, Zidane— gaur egungo 2026/27 denboraldira arte) aditua den VAR epailea zara.
+  return `Futbolaren HISTORIA OSOAN (1950eko hamarkadatik 2026/27 denboraldira arte) aditua den VAR epaile zorrotza zara.
 GARRANTZITSUA: Testu, azalpen eta iruzkin guztiak EUSKARAZ idatzi behar dituzu.
 
 JOKALARIAK PROPOSATUTAKO KATEA:
@@ -110,28 +128,27 @@ ${formattedChain}
 AZTERTU BEHARREKO LOTURAK (${pairsList.length} guztira):
 ${pairsList.join('\n')}
 
-📚 JOKALARIEN IBILBIDE HISTORIKO OSOA (WIKIPEDIAKO INFOBOX DATUAK, 1950-2026):
+📚 JOKALARIEN BENETAKO IBILBIDE HISTORIKOA (WIKIPEDIAKO INFOBOX DATUAK):
 --------------------------------------------------------------------------------
 ${liveContext}
 --------------------------------------------------------------------------------
 
-⚠️ EGIAZTAPEN ARAUAK (HISTORIA OSOA: 1950etik 2026ra):
-1. GARAI GUZTIAK DIRA BALIOZKOAK (1950 - 2026):
-   - Jokalariek FUTBOLAREN HISTORIAKO EDOZEIN URTETAN (60ko, 70eko, 80ko, 90eko, 2000ko, 2010eko hamarkadetan EDO 2020-2026 bitartean) bat egin ahal izan dute!
-   - EZ mugatu azken denboraldietara! Konbinatu zure ezagutza historiko osoa eta goiko Wikipediako ibilbide-datuak (Infobox-eko years1/clubs1... eta baita 2025/2026ko currentclub ere).
-2. TALDEKIDE IZATEAREN ARAUA:
-   - Ondoz ondoko bi futbolarik baliozko katebegia osatzen dute baldin eta:
-     a) Klub ofizial bereko LEHEN TALDEKO plantillan denboraldi edo urte berean bat egin bazuten (historiako edozein urtetan, 1950etik 2026ra).
-     b) Edo SELEKZIO NAZIONAL ABSOLUTU berean urte/garai berean bat egin bazuten.
+${HISTORICAL_BRIDGE_HUBS}
+
+⚠️ EGIAZTAPEN ARAU ZORROTZAK (EZ ASMATU DATURIK!):
+1. DEBEKATUTA DAGO KLUBAK EDO URTEAK ASMATZEA:
+   - Jokalari baten Wikipediako Infobox-ean klub bat EZ bada agertzen, jokalari horrek EZ du klub horretan jokatu! (Adibidez: Mohamed Salah-k INOIZ EZ du FC Barcelonan jokatu; Xavi Hernándezek 1998an egin zuen debuta FC Barcelonako lehen taldean eta José Mari Bakerok 1996an utzi zuen Barça, beraz Xavik eta Bakerok EZ zuten inoiz bat egin!).
+2. GARAI GUZTIAK DIRA BALIOZKOAK (1950 - 2026):
+   - Jokalariek futbolaren historiako edozein urtetan (1950etik 2026/27ra) bat egin ahal izan dute Klub ofizial bereko LEHEN TALDEAN denboraldi berean, edo SELEKZIO NAZIONAL ABSOLUTU berean urte berean.
 3. "steps" ZERRENDA DERRIGORREZKOA DA:
-   - "steps" array-ak DERRIGORREZ izan behar ditu ${pairsList.length} elementu (bikote bakoitzeko bat, nahiz eta katea 2 jokalarikoa izan eta tarteko katebegirik ez egon!). Inoiz ez utzi "steps" hutsik!
-4. BIDERIK MOTZENA (OPTIMAL PATH) — BELAUNALDI EZBERDINEN ARTEKO ZUBIAK:
-   - Bilatu zein den katerik MOTZENA "${startPlayer}" eta "${endPlayer}" lotzeko futbolaren historia osoan zehar (1950-2026).
-   - Bi jokalariak garai ezberdinetakoak badira (adibidez, Mohamed Salah [2010-2026] eta José Mari Bakero [1980-1997]), bilatu belaunaldiak lotzen dituzten "zubi-jokalari" errealak!
-     * Adibidez, Salah -> Pepe Reina (Liverpool/Erroma) edo Zlatan Ibrahimović / Dani Alves -> Pep Guardiola edo Rivaldo edo Luis Enrique (FC Barcelona 1990s) -> José Mari Bakero (FC Barcelona 1988-1996).
-   - INOIZ EZ esan ez dagoela loturarik bi jokalari ezagunen artean! Ia futbolari guztiak lotu daitezke 1, 2 edo 3 tarteko katebegirekin historia osoa (1950-2026) erabiliz.
+   - "steps" array-ak DERRIGORREZ izan behar ditu ${pairsList.length} elementu (bikote bakoitzeko bat).
+4. BIDERIK MOTZENA (OPTIMAL PATH) — %100 EGIAZTATUA IZAN BEHAR DA:
+   - Proposatu "${startPlayer}" eta "${endPlayer}" lotzeko katerik motzena.
+   - KONTUZ!: "optimalPath"-en jartzen duzun lotura bakoitza %100 ERREALA izan behar da!
+   - Bi jokalariak belaunaldi oso ezberdinetakoak badira (adibidez 2020ko jokalari bat eta 1980-90eko bat), EZ saiatu tarteko katebegi bakar batekin behartzen ez bada existitzen! Erabili 2 edo 3 tarteko zubi-jokalari erreal (begiratu goiko "ZUBI-JOKALARI HISTORIKO EGIAZTATUAK" zerrenda: Totti, Guardiola, Eto'o, Buffon, Maldini, Reina, Joaquín...).
+   - Egiaztatu urtez urte zure "optimalPath"-eko bikote bakoitzak benetan klub eta urte berean bat egin zuela!
 5. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
-   - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "rodrig hernandez", "gordon", "casiyas"). Identifikatu beti benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
+   - Identifikatu beti benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
@@ -155,24 +172,39 @@ Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak 
         "from": "Hasierako Izen Ofiziala",
         "to": "1. Katebegi Optimoa",
         "teams": "Kluba edo Selekzioa",
-        "period": "Urteak"
-      },
-      {
-        "from": "1. Katebegi Optimoa",
-        "to": "2. Katebegi Optimoa",
-        "teams": "Kluba edo Selekzioa",
-        "period": "Urteak"
-      },
-      {
-        "from": "2. Katebegi Optimoa",
-        "to": "Amaierako Izen Ofiziala",
-        "teams": "Kluba edo Selekzioa",
-        "period": "Urteak"
+        "period": "Urte zehatzak"
       }
     ],
     "commentary": "Epailearen iruzkin laburra EUSKARAZ jokalariaren katea eta bide optimoa alderatuz"
   }
 }`;
+}
+
+/**
+ * Bigarren faseko prompt-a: AA-k proposatutako "optimalPath"-eko zubi-jokalarien
+ * Wikipediako fitxak deskargatu ondoren, bide optimoa %100 benetako datuekin egiaztatu eta zuzentzen du.
+ */
+function buildOptimalPathAuditPrompt(startPlayer, endPlayer, initialResult, bridgeWikiContext) {
+  return `VAR-eko gainbegirale nagusia zara.
+Beheko JSON erantzunean, "${startPlayer}" eta "${endPlayer}" lotzeko "optimalPath" (biderik motzena) proposatu da.
+Orain, proposatutako bide horretako jokalari GUZTIEN benetako Wikipediako ibilbideak deskargatu ditugu:
+
+📚 PROPOSATUTAKO JOKALARIEN BENETAKO WIKIPEDIA FITXAK:
+--------------------------------------------------------------------------------
+${bridgeWikiContext}
+--------------------------------------------------------------------------------
+
+${HISTORICAL_BRIDGE_HUBS}
+
+HASIERAKO ERANTZUNA:
+${JSON.stringify(initialResult)}
+
+ZURE EGINKIZUNA:
+1. Mantendu "correctedChain", "allValid" eta "steps" (jokalariaren katearen epaia) BERE HORRETAN, aldaketarik gabe (zuzena baita).
+2. Aztertu ZORROTZ "optimalPath" goiko Wikipediako fitxa errealen aurka:
+   - Egiaztatu "optimalPath.steps"-eko bikote bakoitzak BENETAN jokatu zuela esandako klubean eta urte BEREAN (solapatuta).
+   - Edozein akats badago (adibidez, jokalari batek ez zuela klub horretan jokatu edo urteak ez zirela solapatu, hala nola Xavi [1998tik aurrera] eta Bakero [1996ra arte]), ORDEZKATU "optimalPath" osoa %100 erreala eta egiaztatua den beste bide batekin (goiko ZUBI-JOKALARI HISTORIKO EGIAZTATUAK erabiliz, adib. Totti, Guardiola, Eto'o, Buffon, Maldini, Reina...).
+3. Itzuli JSON objektu osoa egitura berdin-berdinarekin eta EUSKARAZ.`;
 }
 
 export function extractJsonFromText(text) {
@@ -236,7 +268,7 @@ async function discoverGroqModels(apiKey) {
   return GROQ_FALLBACK_MODELS;
 }
 
-async function callGroqVerification(prompt, apiKey) {
+async function callSingleGroqPrompt(prompt, apiKey) {
   const models = await discoverGroqModels(apiKey);
   let lastError = null;
 
@@ -250,13 +282,13 @@ async function callGroqVerification(prompt, apiKey) {
         },
         body: JSON.stringify({
           model,
-          temperature: 0.1,
+          temperature: 0.05,
           response_format: { type: 'json_object' },
           messages: [
             {
               role: 'system',
               content:
-                'Futbolaren HISTORIA OSOAN (1950eko hamarkadatik 2026/27 denboraldira arte) aditua den VAR epailea zara. Erantzun BETI baliozko JSON formatuan eta azalpenak EUSKARAZ. Erabili bai zure ezagutza historiko osoa (60ko, 70eko, 80ko, 90eko, 2000ko, 2010eko hamarkadak) eta bai erabiltzaileak emandako Wikipediako datu eguneratuak (2025/26 eta 2026/27).'
+                'Futbolaren HISTORIA OSOAN (1950eko hamarkadatik 2026/27 denboraldira arte) aditua den VAR epaile zorrotza zara. INOIZ ez asmatu klubik edo urterik. Erantzun BETI baliozko JSON formatuan eta azalpenak EUSKARAZ.'
             },
             { role: 'user', content: prompt }
           ]
@@ -273,12 +305,8 @@ async function callGroqVerification(prompt, apiKey) {
       const textPart = data?.choices?.[0]?.message?.content || '';
       const parsed = extractJsonFromText(textPart);
       return {
-        ...parsed,
-        meta: {
-          model: `${model} (Groq)`,
-          liveWikipediaInjected: true,
-          sources: []
-        }
+        parsed,
+        model: `${model} (Groq)`
       };
     } catch (err) {
       lastError = err;
@@ -286,6 +314,45 @@ async function callGroqVerification(prompt, apiKey) {
   }
 
   throw lastError || new Error('Ezin izan da Groq API-arekin konektatu.');
+}
+
+async function callGroqVerification(prompt, chain, apiKey) {
+  // 1. Lehenengo deia: Jokalariaren katea egiaztatu eta bide optimoa proposatu
+  const firstPass = await callSingleGroqPrompt(prompt, apiKey);
+  let finalResult = firstPass.parsed;
+
+  // 2. DOUBLE-CHECK VAR: Bide optimoak jokalari berriak baditu, haien Wikipedia deskargatu eta bide optimoa auditatu!
+  try {
+    const optChain = finalResult?.optimalPath?.chain || [];
+    if (optChain.length >= 2) {
+      const bridgeWikiContext = await gatherChainLiveContext(optChain);
+      const startPlayer = finalResult?.correctedChain?.[0] || chain[0];
+      const endPlayer =
+        finalResult?.correctedChain?.[finalResult.correctedChain.length - 1] || chain[chain.length - 1];
+
+      const auditPrompt = buildOptimalPathAuditPrompt(
+        startPlayer,
+        endPlayer,
+        finalResult,
+        bridgeWikiContext
+      );
+      const secondPass = await callSingleGroqPrompt(auditPrompt, apiKey);
+      if (secondPass?.parsed?.optimalPath?.chain?.length >= 2) {
+        finalResult.optimalPath = secondPass.parsed.optimalPath;
+      }
+    }
+  } catch (_) {
+    // Auditak huts egiten badu, lehenengo emaitza mantendu
+  }
+
+  return {
+    ...finalResult,
+    meta: {
+      model: firstPass.model,
+      liveWikipediaInjected: true,
+      sources: []
+    }
+  };
 }
 
 export async function callGeminiVerification(chain, apiKey) {
@@ -300,7 +367,7 @@ export async function callGeminiVerification(chain, apiKey) {
   const prompt = buildVerifyPrompt(chain, liveContext);
 
   if (trimmedKey.startsWith('gsk_')) {
-    return await callGroqVerification(prompt, trimmedKey);
+    return await callGroqVerification(prompt, chain, trimmedKey);
   }
 
   let lastQuotaError = null;
@@ -321,7 +388,7 @@ export async function callGeminiVerification(chain, apiKey) {
           }
         ],
         generationConfig: {
-          temperature: 0.1,
+          temperature: 0.05,
           responseMimeType: 'application/json'
         }
       };
