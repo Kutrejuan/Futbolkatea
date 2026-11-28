@@ -1,36 +1,39 @@
 /**
- * AA Epailearen Motor Bikoitza:
- * 1. Wikipedia / Wikidata Denbora Errealeko erauzgailua (Doakoa, mugarik gabea, 2025/26 eta 2026/27ko fitxaketekin %100 eguneratua).
- * 2. Gemini API + Google Search Grounding.
+ * AA Epailearen Motor Optimizatua (Kontsulta 1 partida bakoitzeko):
+ * 1. Wikipedia API Publikoa (100% Doakoa eta mugarik gabea): 2025/26 eta 2026/27ko plantillak denbora errealean deskargatzen ditu.
+ * 2. Gemini API Dei Bakarra: Ez du Google Search Grounding kuota garestirik kontsumitzen, datuak Wikipediatik zuzenean jasotzen dituelako.
+ *    Gainera, modelo batek kuota muga (429) gainditzen badu, kuota independentea duen hurrengo modelora jotzen du.
  */
 
+// Modelo bakoitzak kuota kontagailu INDEPENDENTEA du Google AI Studio-ko doako planean
 export const GEMINI_MODELS = [
-  'gemini-3.0-flash',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
   'gemini-3-flash-preview',
-  'gemini-2.5-flash'
+  'gemini-3.0-flash'
 ];
 
-/**
- * Jokalari bakoitzaren gaur egungo eta historiako datu eguneratuak (2025/26 eta 2026/27 barne)
- * zuzenean Wikipediako API publikotik deskargatzen ditu (ES + EN).
- * Honek bermatzen du Gemini-k BETI edukitzea gaur egungo plantilla errealak (adib. Guedes Realean,
- * Casemiro Inter Miamin, Anthony Gordon eta Rodri Bartzelonan 2026an), nahiz eta doako API kontuak
- * Google Search Grounding murriztuta eduki.
- */
+// Cache txiki bat jokalari beraren Wikipedia fitxa bi aldiz ez deskargatzeko
+const wikiCache = new Map();
+
 async function fetchLivePlayerContext(playerName) {
+  const cleanName = playerName.trim();
+  const cacheKey = cleanName.toLowerCase();
+  if (wikiCache.has(cacheKey)) {
+    return wikiCache.get(cacheKey);
+  }
+
   const fetchWikiLang = async (lang, query) => {
     try {
-      // 1. Bilatu artikulu egokiena
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         query + ' footballer'
-      )}&srlimit=2&format=json&origin=*`;
+      )}&srlimit=1&format=json&origin=*`;
       const sRes = await fetch(searchUrl);
       if (!sRes.ok) return '';
       const sData = await sRes.json();
       const topHit = sData?.query?.search?.[0];
       if (!topHit) return '';
 
-      // 2. Eskuratu artikuluaren laburpena eta infobox-eko testua
       const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
         topHit.title
       )}&format=json&origin=*`;
@@ -41,10 +44,9 @@ async function fetchLivePlayerContext(playerName) {
       const pageObj = Object.values(pages)[0];
       if (!pageObj) return '';
 
-      const extract = (pageObj.extract || '').slice(0, 900);
+      const extract = (pageObj.extract || '').slice(0, 750);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
 
-      // Infobox-etik klubak eta urteak atera (years1, clubs1, currentclub...)
       const clubLines = rawWikitext
         .split('\n')
         .filter((line) =>
@@ -53,7 +55,7 @@ async function fetchLivePlayerContext(playerName) {
           )
         )
         .map((line) => line.replace(/\[\[|\]\]/g, '').trim())
-        .slice(0, 35)
+        .slice(0, 30)
         .join(' | ');
 
       return `[${lang.toUpperCase()} Wiki - ${topHit.title}]: ${extract}\nInfobox: ${clubLines}`;
@@ -63,11 +65,13 @@ async function fetchLivePlayerContext(playerName) {
   };
 
   const [enInfo, esInfo] = await Promise.all([
-    fetchWikiLang('en', playerName),
-    fetchWikiLang('es', playerName)
+    fetchWikiLang('en', cleanName),
+    fetchWikiLang('es', cleanName)
   ]);
 
-  return `=== DATU EGUNERATUAK (2026): "${playerName}" ===\n${enInfo}\n${esInfo}`.trim();
+  const result = `=== DATU EGUNERATUAK (2026): "${cleanName}" ===\n${enInfo}\n${esInfo}`.trim();
+  wikiCache.set(cacheKey, result);
+  return result;
 }
 
 export async function gatherChainLiveContext(chain) {
@@ -102,12 +106,12 @@ ${pairsList.join('\n')}
 
 🌐 DENBORA ERREALEAN INTERNETETIK (WIKIPEDIA 2026) DESKARGATUTAKO FITXAKETA ETA KLUB DATUAK:
 --------------------------------------------------------------------------------
-${liveContext || 'Erabili Google Search 2025/26 eta 2026/27ko klubak egiaztatzeko.'}
+${liveContext}
 --------------------------------------------------------------------------------
 
-⚠️ AGINDU KRITIKOA (LEHENTASUNA GOIKO DATU EGUNERATUEI):
+⚠️ AGINDU KRITIKOA (LEHENTASUNA GOIKO WIKIPEDIAKO DATU EGUNERATUEI):
 1. Zure barne-entrenamenduko memoria zaharra da! GOIKO "DENBORA ERREALEAN INTERNETETIK DESKARGATUTAKO DATUAK" atalean agertzen diren klubak eta urteak (2025, 2026, currentclub, clubs1, clubs2...) EGIA ABSOLUTUA dira.
-2. Adibidez, goiko datuetan ikusten baduzu bi jokalarik "currentclub = Barcelona" edo "Real Sociedad" edo "Inter Miami" dutela 2025ean edo 2026an, BALIOZKOA ("valid": true) da!
+2. Goiko datuetan ikusten baduzu bi jokalarik klub bera dutela (adib. "Barcelona", "Real Sociedad", "Inter Miami"...) 2025ean edo 2026an (edo beste edozein urtetan solapatzen direla), BALIOZKOA ("valid": true) da!
 3. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
    - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "casiyas", "txabi alonso"). Identifikatu beti katea baliozko egiten duen benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
 4. TALDEKIDE IZATEAREN ARAUA:
@@ -115,7 +119,7 @@ ${liveContext || 'Erabili Google Search 2025/26 eta 2026/27ko klubak egiaztatzek
      a) Klub ofizial bereko LEHEN TALDEKO plantillan denboraldi edo urte berean bat egin bazuten (iraganean EDO 2024/25, 2025/26 zein 2026/27 denboraldietan).
      b) Edo SELEKZIO NAZIONAL ABSOLUTU berean urte/garai berean bat egin bazuten.
 5. BIDERIK MOTZENA (OPTIMAL PATH):
-   - Bilatu zein izango zen katerik MOTZENA (tarteko urrats gutxien dituena) "${startPlayer}" eta "${endPlayer}" lotzeko (2025/26 eta 2026/27ko plantillak ere kontuan hartuz).
+   - Bilatu zein izango zen katerik MOTZENA (tarteko urrats gutxien dituena) "${startPlayer}" eta "${endPlayer}" lotzeko (goiko 2025/26 eta 2026/27ko plantillak ere kontuan hartuz).
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
@@ -127,7 +131,7 @@ Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak 
       "to": "2. Izen Ofiziala",
       "valid": true,
       "teams": "Bat egin zuten Kluba edo Selekzioa",
-      "period": "Bat egindako denboraldiak edo urteak (adib: 2026-orain edo 2004-2015)",
+      "period": "Bat egindako denboraldiak edo urteak (adib: 2025-orain edo 2004-2015)",
       "explanation": "Azalpen laburra EUSKARAZ elkarrekin egon ziren edo dauden denboraldiei buruz (2025/26 eta 2026/27 barne), edo zergatik EZ zuten bat egin azaltzeko"
     }
   ],
@@ -163,80 +167,23 @@ export function extractJsonFromText(text) {
   }
 }
 
-async function discoverAvailableFlashModels(apiKey) {
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
-    );
-    if (!res.ok) return GEMINI_MODELS;
-    const data = await res.json();
-    const models = (data.models || [])
-      .filter(
-        (m) =>
-          Array.isArray(m.supportedGenerationMethods) &&
-          m.supportedGenerationMethods.includes('generateContent')
-      )
-      .map((m) => m.name.replace(/^models\//, ''))
-      .filter(
-        (name) =>
-          name.includes('gemini') &&
-          name.includes('flash') &&
-          !name.includes('image') &&
-          !name.includes('tts') &&
-          !name.includes('lite')
-      );
-
-    models.sort((a, b) => {
-      const score = (n) => {
-        if (n === 'gemini-3.0-flash') return 100;
-        if (n.startsWith('gemini-3.0-flash')) return 95;
-        if (n.startsWith('gemini-3-flash')) return 90;
-        if (n === 'gemini-2.5-flash') return 85;
-        if (n.startsWith('gemini-2.5-flash')) return 80;
-        return 50;
-      };
-      return score(b) - score(a);
-    });
-
-    return models.length > 0 ? [...new Set([...models, ...GEMINI_MODELS])] : GEMINI_MODELS;
-  } catch (_) {
-    return GEMINI_MODELS;
-  }
-}
-
 export async function callGeminiVerification(chain, apiKey) {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY gakoa falta da.');
   }
 
-  // 1. BETI deskargatu denbora errealean jokalarien 2026ko Wikipedia/Infobox fitxaketak
+  // 1. Deskargatu denbora errealean jokalarien 2026ko Wikipedia/Infobox fitxaketak (0 kuota gastatzen du)
   const liveContext = await gatherChainLiveContext(chain);
   const prompt = buildVerifyPrompt(chain, liveContext);
 
-  const candidateModels = await discoverAvailableFlashModels(apiKey);
-
-  const searchAttempts = [];
-  for (const model of candidateModels.slice(0, 3)) {
-    searchAttempts.push({ model, useSearch: true, toolName: 'google_search' });
-  }
-  const fallbackAttempts = candidateModels.slice(0, 3).map((model) => ({ model, useSearch: false }));
-  const attempts = [...searchAttempts, ...fallbackAttempts];
-
-  let firstMeaningfulError = null;
   let lastError = null;
 
-  for (const attempt of attempts) {
+  // Modelo bakoitzarekin dei BAKARRA egiten dugu; 429 (kuota) ematen badu bakarrik pasatzen da hurrengo modelora
+  for (const model of GEMINI_MODELS) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${attempt.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const body = {
-        systemInstruction: {
-          parts: [
-            {
-              text: 'VAR epaile zorrotza zara. Erabiltzailearen promptean denbora errealean Wikipediatik erauzitako 2025/26 eta 2026/27ko klub datuak dituzu. Erabili datu horiek (eta google_search) egungo taldekideak baliozkotzeko.'
-            }
-          ]
-        },
         contents: [
           {
             role: 'user',
@@ -244,15 +191,10 @@ export async function callGeminiVerification(chain, apiKey) {
           }
         ],
         generationConfig: {
-          temperature: 0.1
+          temperature: 0.1,
+          responseMimeType: 'application/json'
         }
       };
-
-      if (attempt.useSearch) {
-        body.tools = [{ [attempt.toolName]: {} }];
-      } else {
-        body.generationConfig.responseMimeType = 'application/json';
-      }
 
       const response = await fetch(url, {
         method: 'POST',
@@ -268,9 +210,7 @@ export async function callGeminiVerification(chain, apiKey) {
           throw new Error('Geminiren API Gakoa ez da baliozkoa. Egiaztatu Google AI Studio-n.');
         }
 
-        if (!firstMeaningfulError && !msg.includes('no longer available')) {
-          firstMeaningfulError = new Error(msg);
-        }
+        // Modelo hori ez badago edo kuota (429) amaitu bazaio, hurrengo modeloa probatu
         lastError = new Error(msg);
         continue;
       }
@@ -282,20 +222,12 @@ export async function callGeminiVerification(chain, apiKey) {
 
       const parsed = extractJsonFromText(textPart);
 
-      const groundingChunks = candidate?.groundingMetadata?.groundingChunks || [];
-      const sources = groundingChunks
-        .map((c) => c.web)
-        .filter(Boolean)
-        .map((w) => ({ title: w.title, uri: w.uri }))
-        .slice(0, 4);
-
       return {
         ...parsed,
         meta: {
-          model: attempt.model,
-          groundedWithGoogleSearch: attempt.useSearch,
+          model,
           liveWikipediaInjected: Boolean(liveContext),
-          sources
+          sources: []
         }
       };
     } catch (err) {
@@ -306,5 +238,5 @@ export async function callGeminiVerification(chain, apiKey) {
     }
   }
 
-  throw firstMeaningfulError || lastError || new Error('Ezin izan da Gemini API-arekin konektatu.');
+  throw lastError || new Error('Ezin izan da Gemini API-arekin konektatu.');
 }
