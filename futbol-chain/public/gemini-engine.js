@@ -1,19 +1,19 @@
 /**
- * AA Epailearen Motor Optimizatua (Kontsulta 1 partida bakoitzeko):
+ * AA Epailearen Motor Bikoitza eta Kuota-Babestua (v4):
  * 1. Wikipedia API Publikoa (100% Doakoa eta mugarik gabea): 2025/26 eta 2026/27ko plantillak denbora errealean deskargatzen ditu.
- * 2. Gemini API Dei Bakarra: Ez du Google Search Grounding kuota garestirik kontsumitzen, datuak Wikipediatik zuzenean jasotzen dituelako.
- *    Gainera, modelo batek kuota muga (429) gainditzen badu, kuota independentea duen hurrengo modelora jotzen du.
+ * 2. Multi-Model & Multi-Provider:
+ *    - Google Gemini API (`AIza...` gakoak): Doako kuota altua duten modeloak probatzen ditu (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-3-flash-preview`).
+ *    - Groq Cloud API (`gsk_...` gakoak, 100% doan 14.400 partida/egun): `llama-3.3-70b-versatile` erabiltzen du automatikoki.
  */
 
-// Modelo bakoitzak kuota kontagailu INDEPENDENTEA du Google AI Studio-ko doako planean
-export const GEMINI_MODELS = [
+// Doako planean (Free Tier) benetako kuota duten Gemini modeloak, kuota handienetik txikienera
+export const GEMINI_FREE_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-3-flash-preview',
-  'gemini-3.0-flash'
+  'gemini-1.5-flash'
 ];
 
-// Cache txiki bat jokalari beraren Wikipedia fitxa bi aldiz ez deskargatzeko
 const wikiCache = new Map();
 
 async function fetchLivePlayerContext(playerName) {
@@ -44,7 +44,7 @@ async function fetchLivePlayerContext(playerName) {
       const pageObj = Object.values(pages)[0];
       if (!pageObj) return '';
 
-      const extract = (pageObj.extract || '').slice(0, 750);
+      const extract = (pageObj.extract || '').slice(0, 700);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
 
       const clubLines = rawWikitext
@@ -113,7 +113,7 @@ ${liveContext}
 1. Zure barne-entrenamenduko memoria zaharra da! GOIKO "DENBORA ERREALEAN INTERNETETIK DESKARGATUTAKO DATUAK" atalean agertzen diren klubak eta urteak (2025, 2026, currentclub, clubs1, clubs2...) EGIA ABSOLUTUA dira.
 2. Goiko datuetan ikusten baduzu bi jokalarik klub bera dutela (adib. "Barcelona", "Real Sociedad", "Inter Miami"...) 2025ean edo 2026an (edo beste edozein urtetan solapatzen direla), BALIOZKOA ("valid": true) da!
 3. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
-   - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "casiyas", "txabi alonso"). Identifikatu beti katea baliozko egiten duen benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
+   - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "rodrig hernandez", "casiyas"). Identifikatu beti katea baliozko egiten duen benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
 4. TALDEKIDE IZATEAREN ARAUA:
    - Bi futbolarik baliozko katebegia osatzen dute baldin eta:
      a) Klub ofizial bereko LEHEN TALDEKO plantillan denboraldi edo urte berean bat egin bazuten (iraganean EDO 2024/25, 2025/26 zein 2026/27 denboraldietan).
@@ -152,7 +152,7 @@ Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak 
 }
 
 export function extractJsonFromText(text) {
-  if (!text) throw new Error('Geminiren erantzuna hutsik dago');
+  if (!text) throw new Error('AAren erantzuna hutsik dago');
   const cleaned = text.trim();
   try {
     return JSON.parse(cleaned);
@@ -167,21 +167,76 @@ export function extractJsonFromText(text) {
   }
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Groq API euskarria (gsk_... gakoak): 14.400 kontsulta DOAN egunean, txartelik gabe.
+ */
+async function callGroqVerification(prompt, apiKey) {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey.trim()}`
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content:
+            'VAR epaile aditua zara. Erantzun BETI JSON formatuan eta azalpenak EUSKARAZ. Erabili erabiltzaileak emandako Wikipediako 2026ko datuak egia absolutu gisa.'
+        },
+        { role: 'user', content: prompt }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData?.error?.message || `Groq HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+  const textPart = data?.choices?.[0]?.message?.content || '';
+  const parsed = extractJsonFromText(textPart);
+  return {
+    ...parsed,
+    meta: {
+      model: 'llama-3.3-70b-versatile (Groq)',
+      liveWikipediaInjected: true,
+      sources: []
+    }
+  };
+}
+
 export async function callGeminiVerification(chain, apiKey) {
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY gakoa falta da.');
+    throw new Error('API Gakoa falta da.');
   }
+
+  const trimmedKey = apiKey.trim();
 
   // 1. Deskargatu denbora errealean jokalarien 2026ko Wikipedia/Infobox fitxaketak (0 kuota gastatzen du)
   const liveContext = await gatherChainLiveContext(chain);
   const prompt = buildVerifyPrompt(chain, liveContext);
 
-  let lastError = null;
+  // Gakoa Groq-ekoa bada (gsk_...), zuzenean Groq erabili
+  if (trimmedKey.startsWith('gsk_')) {
+    return await callGroqVerification(prompt, trimmedKey);
+  }
 
-  // Modelo bakoitzarekin dei BAKARRA egiten dugu; 429 (kuota) ematen badu bakarrik pasatzen da hurrengo modelora
-  for (const model of GEMINI_MODELS) {
+  let lastQuotaError = null;
+  let lastOtherError = null;
+
+  for (let i = 0; i < GEMINI_FREE_MODELS.length; i++) {
+    const model = GEMINI_FREE_MODELS[i];
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        trimmedKey
+      )}`;
 
       const body = {
         contents: [
@@ -207,11 +262,19 @@ export async function callGeminiVerification(chain, apiKey) {
         const msg = errData?.error?.message || `HTTP ${response.status}`;
 
         if (response.status === 400 && msg.toLowerCase().includes('api key not valid')) {
-          throw new Error('Geminiren API Gakoa ez da baliozkoa. Egiaztatu Google AI Studio-n.');
+          throw new Error('API Gakoa ez da baliozkoa. Egiaztatu Google AI Studio-n.');
         }
 
-        // Modelo hori ez badago edo kuota (429) amaitu bazaio, hurrengo modeloa probatu
-        lastError = new Error(msg);
+        if (response.status === 429 || msg.toLowerCase().includes('quota')) {
+          lastQuotaError = new Error(
+            `Google AI Studio-ko doako kuota agortu da (${model}). Probatu gako berri bat sortzen proiektu berri batean edo erabili Groq-eko doako gako bat (console.groq.com).`
+          );
+          // Itxaron 800ms hurrengo doako modelora salto egin aurretik
+          await sleep(800);
+          continue;
+        }
+
+        lastOtherError = new Error(msg);
         continue;
       }
 
@@ -234,9 +297,9 @@ export async function callGeminiVerification(chain, apiKey) {
       if (err.message.includes('API Gakoa ez da baliozkoa')) {
         throw err;
       }
-      lastError = err;
+      lastOtherError = err;
     }
   }
 
-  throw lastError || new Error('Ezin izan da Gemini API-arekin konektatu.');
+  throw lastQuotaError || lastOtherError || new Error('Ezin izan da AA API-arekin konektatu.');
 }

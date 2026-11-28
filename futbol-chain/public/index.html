@@ -224,24 +224,23 @@
   <div id="apiKeyModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>🔑 Konfiguratu Google Gemini APIa (Doan)</h3>
+        <h3>🔑 Konfiguratu AA API Gakoa (100% Doan)</h3>
         <button id="btnCloseApiKey" class="btn-close-modal">✕</button>
       </div>
       <div class="modal-body">
         <p class="modal-text">
-          AI Epaileak kateak Google Search-era konektatuta egiaztatu ditzan, sartu <strong>Google AI Studio</strong>-ko doako gako bat.
+          Bi aukera doako dituzu: <strong>Groq</strong> (gomendatua: <strong>14.400 partida/egun doan</strong> kuota arazorik gabe) edo <strong>Google AI Studio (Gemini)</strong>.
         </p>
         <div class="api-steps-box">
-          <p>1. Sartu hemen: <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a></p>
-          <p>2. Sakatu <strong>"Create API Key"</strong> (%100 doakoa da, egunean 1.500 partida arte).</p>
-          <p>3. Itsatsi hemen behean:</p>
+          <p>🚀 <strong>1. Aukera (Gomendatua - Kuota mugarik gabe):</strong> Sartu <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> webgunean, sortu doako gako bat (<code>gsk_...</code>) eta itsatsi hemen.</p>
+          <p>🔹 <strong>2. Aukera (Google Gemini):</strong> Sartu <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com/app/apikey</a> webgunean (<code>AIzaSy...</code>).</p>
         </div>
         <div class="input-group">
           <input
             type="password"
             id="apiKeyInput"
             class="modal-input"
-            placeholder="AIzaSy..."
+            placeholder="gsk_... edo AIzaSy..."
             autocomplete="off"
           />
           <button id="btnSaveApiKey" class="btn-primary">Gorde Gakoa</button>
@@ -256,6 +255,6 @@
   <!-- Jakinarazpenen Toast-a -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
