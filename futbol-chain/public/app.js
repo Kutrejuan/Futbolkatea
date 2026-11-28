@@ -184,6 +184,15 @@ function updateApiKeyIndicator() {
     apiKeyInput.value = getStoredApiKey();
   } else {
     apiKeyStatusDot.classList.remove('ready');
+    // Galdetu zerbitzariari (Vercel) ea baduen gakoa konfiguratuta; hala bada, berde jarri inkognito moduan ere!
+    fetch('/api/verify')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.hasServerKey) {
+          apiKeyStatusDot.classList.add('ready');
+        }
+      })
+      .catch(() => {});
   }
 }
 
@@ -532,6 +541,11 @@ async function handleVerifyChain() {
         apiKeyModal.classList.remove('hidden');
         showToast('🔑 Konfiguratu zure doako Gemini API Gakoa jokatzen hasteko');
         return;
+      } else {
+        const errJson = await resp.json().catch(() => ({}));
+        if (errJson && errJson.error) {
+          throw new Error(errJson.error);
+        }
       }
     } catch (_) {}
 
