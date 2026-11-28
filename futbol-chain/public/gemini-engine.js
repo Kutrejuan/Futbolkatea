@@ -824,23 +824,24 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
   }
 
   // 2. Bide optimoa (optimalPath): BFS algoritmo matematikoak bide bat aurkitu badu,
-  //    edo AA-k "Ez ziren taldekide izan" bezalako txorakeria bat jarri badu, ezarri BFS bide matematikoa!
-  const optChain = parsed?.optimalPath?.chain || [];
-  const hasInvalidPlaceholder = optChain.some((name) =>
-    /ez ziren|no coincidieron|none|null|unknown|bide alternatiboa/i.test(name)
-  );
+  //    BETI ezarri BFS bide matematikoa (%100 egiaztatua baita)!
+  if (precalculatedBfsPath && Array.isArray(precalculatedBfsPath.chain) && precalculatedBfsPath.chain.length >= 2) {
+    const intermCount = Math.max(0, precalculatedBfsPath.chain.length - 2);
+    const defaultComment =
+      intermCount === 0
+        ? `${precalculatedBfsPath.chain[0]} eta ${precalculatedBfsPath.chain[1]} zuzenean taldekide izan ziren!`
+        : `Biderik motzena ${precalculatedBfsPath.chain.join(' → ')} da (${
+            intermCount === 1 ? 'tarteko katebegi 1' : `tarteko ${intermCount} katebegi`
+          }).`;
 
-  if (precalculatedBfsPath && (hasInvalidPlaceholder || optChain.length < 2 || precalculatedBfsPath.chain.length <= optChain.length)) {
+    const aiComment = parsed?.optimalPath?.commentary || '';
+    const isAiCommentBad = /ez ziren|ez dago|no coincidieron|ez dute inolaz/i.test(aiComment);
+
     parsed.optimalPath = {
       chain: precalculatedBfsPath.chain,
       stepsCount: precalculatedBfsPath.stepsCount,
       steps: precalculatedBfsPath.steps,
-      commentary:
-        parsed?.optimalPath?.commentary && !hasInvalidPlaceholder
-          ? parsed.optimalPath.commentary
-          : `Biderik motzena ${precalculatedBfsPath.chain.join(' → ')} da (${
-              precalculatedBfsPath.chain.length - 2
-            } tarteko katebegi).`
+      commentary: aiComment && !isAiCommentBad ? aiComment : defaultComment
     };
   }
 

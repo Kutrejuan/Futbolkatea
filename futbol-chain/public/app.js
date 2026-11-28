@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js?v=12';
+import { callGeminiVerification } from './gemini-engine.js?v=13';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
@@ -545,38 +545,22 @@ async function handleVerifyChain() {
     let verificationResult = null;
     const localKey = getStoredApiKey();
 
-    try {
+    // 1. Deitu zuzenean nabigatzailetik gemini-engine v13 motor eguneratuari (Groq gakoa integratuta dagoenez,
+    //    ez dugu Vercel-eko serverless cache zaharraren menpe egon behar!)
+    if (localKey) {
+      verificationResult = await callGeminiVerification(fullChain, localKey);
+    } else {
       const resp = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chain: fullChain, clientApiKey: localKey })
       });
-
       if (resp.ok) {
         verificationResult = await resp.json();
-      } else if (resp.status === 401) {
-        loadingSection.classList.add('hidden');
-        btnVerifyChain.disabled = false;
-        apiKeyModal.classList.remove('hidden');
-        showToast('🔑 Konfiguratu zure doako Gemini API Gakoa jokatzen hasteko');
-        return;
       } else {
         const errJson = await resp.json().catch(() => ({}));
-        if (errJson && errJson.error) {
-          throw new Error(errJson.error);
-        }
+        throw new Error(errJson?.error || 'Errorea zerbitzarian');
       }
-    } catch (_) {}
-
-    if (!verificationResult) {
-      if (!localKey) {
-        loadingSection.classList.add('hidden');
-        btnVerifyChain.disabled = false;
-        apiKeyModal.classList.remove('hidden');
-        showToast('🔑 Sartu Google AI Studio-ko zure doako API Gakoa');
-        return;
-      }
-      verificationResult = await callGeminiVerification(fullChain, localKey);
     }
 
     state.lastResult = verificationResult;
