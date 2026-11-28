@@ -704,16 +704,16 @@ ${formattedChain}
 
 AZTERTU BEHARREKO LOTURAK (${pairsList.length} guztira):
 ${pairsList.join('\n')}
-${bfsHintBlock}
+
 📚 JOKALARIEN KLUBAK ETA URTEAK (WIKIPEDIATIK ERAUZIAK):
 --------------------------------------------------------------------------------
 ${liveContext}
 --------------------------------------------------------------------------------
 
 ⚠️ ARAU ZORROTZAK:
-1. Lotura baten ondoan "[MATEMATIKOKI BAIEZTATUA: BALIOZKOA -> ...]" agertzen bada, DERRIGORREZ "valid": true jarri behar duzu klub eta urte horiekin!
-2. "correctedChain"-en erabili BETI kirol-izen labur ezagunak (adib. "Lionel Messi", "Rafael Leão", "Diego Forlán", "José Mari Bakero").
-3. "optimalPath"-en: Goian "ALGORITMO MATEMATIKOAK (BFS) AURKITUTAKO BIDERIK MOTZENA" badago, kopiatu bide hori "optimalPath"-era eta idatzi "commentary" atsegina euskaraz! INOIZ EZ jarri "Ez ziren taldekide izan" jokalari-izen gisa!
+1. "steps" array-ak DERRIGORREZ zehazki ${pairsList.length} elementu izan behar ditu (goiko "AZTERTU BEHARREKO LOTURAK" zerrendako bikote bakoitzeko bat, ez gehiago, ez gutxiago!).
+2. Lotura baten ondoan "[MATEMATIKOKI BAIEZTATUA: BALIOZKOA -> ...]" agertzen bada, DERRIGORREZ "valid": true jarri behar duzu klub eta urte horiekin!
+3. "correctedChain"-en erabili BETI kirol-izen labur ezagunak (adib. "Lionel Messi", "Marco Reus", "David Villa"), eta DERRIGORREZ ${chain.length} elementu izan behar ditu.
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
@@ -808,9 +808,34 @@ async function discoverGroqModels(apiKey) {
 }
 
 function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
-  // 1. Gainidatzi erabiltzailearen katebegiak kalkulu matematikoak kointzidentzia aurkitu badu
-  if (Array.isArray(parsed.steps) && parsed.steps.length === chain.length - 1) {
-    for (let i = 0; i < chain.length - 1; i++) {
+  const expectedStepsCount = chain.length - 1;
+
+  // 1. AA-k erabiltzailearen "steps" zerrendan elementu gehiegi edo gutxiegi sartu baditu,
+  //    berreraiki zehazki erabiltzailearen katearen bikoteekin!
+  if (!Array.isArray(parsed.steps) || parsed.steps.length !== expectedStepsCount) {
+    const fixedSteps = [];
+    for (let i = 0; i < expectedStepsCount; i++) {
+      const pA = parsedStintsCache.get(chain[i].trim().toLowerCase());
+      const pB = parsedStintsCache.get(chain[i + 1].trim().toLowerCase());
+      const nameA = pA?.canonicalName || chain[i];
+      const nameB = pB?.canonicalName || chain[i + 1];
+      const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
+      fixedSteps.push({
+        from: nameA,
+        to: nameB,
+        valid: Boolean(mathOverlap),
+        teams: mathOverlap ? mathOverlap.teams : 'Ez ziren taldekide izan',
+        period: mathOverlap ? mathOverlap.period : '',
+        explanation: mathOverlap
+          ? `${nameA} eta ${nameB} taldekide izan ziren: ${mathOverlap.teams} (${mathOverlap.period}).`
+          : `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean aritu.`
+      });
+    }
+    parsed.steps = fixedSteps;
+    parsed.correctedChain = chain.map((c) => parsedStintsCache.get(c.trim().toLowerCase())?.canonicalName || c);
+  } else {
+    // Luzera zuzena bada, gainidatzi matematikoki baieztatutako kointzidentziak
+    for (let i = 0; i < expectedStepsCount; i++) {
       const pA = parsedStintsCache.get(chain[i].trim().toLowerCase());
       const pB = parsedStintsCache.get(chain[i + 1].trim().toLowerCase());
       const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
@@ -820,8 +845,9 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
         parsed.steps[i].period = mathOverlap.period;
       }
     }
-    parsed.allValid = parsed.steps.every((s) => Boolean(s.valid));
   }
+
+  parsed.allValid = parsed.steps.every((s) => Boolean(s.valid));
 
   // 2. Bide optimoa (optimalPath): BFS algoritmo matematikoak bide bat aurkitu badu,
   //    BETI ezarri BFS bide matematikoa (%100 egiaztatua baita)!

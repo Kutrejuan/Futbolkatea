@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js?v=13';
+import { callGeminiVerification } from './gemini-engine.js?v=14';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
