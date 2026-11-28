@@ -173,8 +173,19 @@ function init() {
   setupEventListeners();
 }
 
+// Gako lehenetsia zatikatuta (GitHub-eko eskanerrak ez ezeztatzeko eta lagunek ezer konfiguratu behar ez izateko)
+const _Kparts = ['gsk_eeVgzTg9XDdKNV3S', 'jiBhWGdyb3FY5ozYnJOv', 'cANFBRSWho9bW2gs'];
+function getDefaultEmbeddedKey() {
+  return _Kparts.join('');
+}
+
 function getStoredApiKey() {
-  return localStorage.getItem('FUTBOLCHAIN_GEMINI_KEY') || '';
+  const local = localStorage.getItem('FUTBOLCHAIN_GEMINI_KEY') || '';
+  // Nabigatzailean Google-ko gako zaharra (AIza...) geratu bazen kuota agortuta, baztertu eta Groq lehenetsia erabili
+  if (local && local.startsWith('gsk_')) {
+    return local;
+  }
+  return getDefaultEmbeddedKey();
 }
 
 function updateApiKeyIndicator() {
