@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js';
+import { callGeminiVerification } from './gemini-engine.js?v=3';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
@@ -335,7 +335,7 @@ function setupEventListeners() {
     const start = startPlayerInput.value.trim() || 'Lionel Messi';
     const end = endPlayerInput.value.trim() || 'Raúl González';
     const shareUrl = `${window.location.origin}${window.location.pathname}?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`;
-    const shareText = `⚽ Gai zara ${start} eta ${end} lotzeko taldekideak aipatuz?\nJokatu erronka hau FutbolKatea AI-n:\n${shareUrl}`;
+    const shareText = `⚽ Gai zara ${start} eta ${end} lotzeko taldekideak aipatuz?\nJokatu erronka hau FutbolKatea AA-n:\n${shareUrl}`;
     copyOrShare(shareText, 'Erronkaren esteka kopiatu da lagunei bidaltzeko!');
   });
 
@@ -583,7 +583,7 @@ function renderVerificationResult(result) {
     ? `Kate Baliozkoa (${intermediateUsed === 1 ? 'tarteko katebegi 1' : `${intermediateUsed} tarteko katebegi`})!`
     : 'Falta jokaldian! Katea hautsi egin da';
   verdictSubtitle.textContent = allValid
-    ? 'AI-aren VAR-ak talde edo selekzioetako kointzidentzia guztiak baieztatu ditu.'
+    ? 'AA-ren VAR-ak talde edo selekzioetako kointzidentzia guztiak baieztatu ditu.'
     : 'Berrikusi gorriz markatutako katebegiak; jokalari horiek ez ziren taldekide izan.';
 
   stepsBreakdown.innerHTML = '';
@@ -677,7 +677,7 @@ function handleShareResult() {
     : 'Kate hautsia ❌';
 
   const shareUrl = `${window.location.origin}${window.location.pathname}?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`;
-  const text = `⚽ FutbolKatea AI\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}\nUrrats gutxiagotan egin dezakezu?\n${shareUrl}`;
+  const text = `⚽ FutbolKatea AA\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}\nUrrats gutxiagotan egin dezakezu?\n${shareUrl}`;
 
   copyOrShare(text, 'Emaitza arbelean kopiatu da WhatsApp-en itsasteko!');
 }
