@@ -150,8 +150,9 @@ ${HISTORICAL_BRIDGE_HUBS}
    - KONTUZ!: "optimalPath"-en jartzen duzun lotura bakoitza %100 ERREALA izan behar da!
    - Bi jokalariak belaunaldi oso ezberdinetakoak badira (adibidez 2020ko jokalari bat eta 1980-90eko bat), EZ saiatu tarteko katebegi bakar batekin behartzen ez bada existitzen! Erabili 2 edo 3 tarteko zubi-jokalari erreal (begiratu goiko "ZUBI-JOKALARI HISTORIKO EGIAZTATUAK" zerrenda: Totti, Guardiola, Eto'o, Buffon, Maldini, Reina, Joaquín...).
    - Egiaztatu urtez urte zure "optimalPath"-eko bikote bakoitzak benetan klub eta urte berean bat egin zuela!
-5. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
-   - Identifikatu beti benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
+5. ZUZENKETA FONETIKOA / ORTOGRAFIKOA (IZEN KIROLARI LABURRAK ERABILI!):
+   - Erabiltzaileak izen bat gaizki idatzi edo ahotsez esan badu (adib: "mesi", "casiyas"), zuzendu, BAINA erabili BETI jokalariaren KIROL-IZEN EZAGUN LABURRA (adibidez: "Mohamed Salah", "José Mari Bakero", "Lionel Messi", "Rodri", "Ronaldinho", "Pelé").
+   - DEBEKATUTA DAGO agiri zibileko izen oso luzeak jartzea (EZ jarri inoiz "Mohamed Salah Hamed Mahrous Ghaly" edo "José María Bakero Escudero") eta DEBEKATUTA DAGO URL-kodetutako karaktereak (%C3%A9, %20...) erabiltzea! Erabili UTF-8 testu garbia.
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
@@ -210,17 +211,41 @@ ZURE EGINKIZUNA:
 3. Itzuli JSON objektu osoa egitura berdin-berdinarekin eta EUSKARAZ.`;
 }
 
+export function sanitizeDecodedStrings(obj) {
+  if (typeof obj === 'string') {
+    if (/%[0-9A-Fa-f]{2}/.test(obj)) {
+      try {
+        return decodeURIComponent(obj);
+      } catch (_) {
+        return obj.replace(/%20/g, ' ');
+      }
+    }
+    return obj;
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(sanitizeDecodedStrings);
+  }
+  if (obj && typeof obj === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = sanitizeDecodedStrings(v);
+    }
+    return out;
+  }
+  return obj;
+}
+
 export function extractJsonFromText(text) {
   if (!text) throw new Error('AAren erantzuna hutsik dago');
   const cleaned = text.trim();
   try {
-    return JSON.parse(cleaned);
+    return sanitizeDecodedStrings(JSON.parse(cleaned));
   } catch (_) {
     const firstBrace = cleaned.indexOf('{');
     const lastBrace = cleaned.lastIndexOf('}');
     if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
       const jsonCandidate = cleaned.slice(firstBrace, lastBrace + 1);
-      return JSON.parse(jsonCandidate);
+      return sanitizeDecodedStrings(JSON.parse(jsonCandidate));
     }
     throw new Error('Ezin izan da AA epailearen JSON erantzuna interpretatu.');
   }
