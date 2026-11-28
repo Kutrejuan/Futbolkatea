@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js?v=5';
+import { callGeminiVerification } from './gemini-engine.js?v=6';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
@@ -629,7 +629,7 @@ function renderVerificationResult(result) {
   const optimalCommentary = document.getElementById('optimalCommentary');
   const optimalStepsBadge = document.getElementById('optimalStepsBadge');
 
-  if (result.optimalPath && Array.isArray(result.optimalPath.chain)) {
+  if (result.optimalPath && Array.isArray(result.optimalPath.chain) && result.optimalPath.chain.length >= 2) {
     optimalBox.classList.remove('hidden');
     const optChain = result.optimalPath.chain;
     const optIntermediates = Math.max(0, optChain.length - 2);
@@ -654,6 +654,12 @@ function renderVerificationResult(result) {
       .join('');
 
     optimalCommentary.textContent = result.optimalPath.commentary || '';
+  } else if (result.optimalPath && result.optimalPath.commentary) {
+    optimalBox.classList.remove('hidden');
+    optimalStepsBadge.textContent = '';
+    optimalChainVisual.innerHTML = '';
+    optimalStepsDetails.innerHTML = '';
+    optimalCommentary.textContent = result.optimalPath.commentary;
   } else {
     optimalBox.classList.add('hidden');
   }

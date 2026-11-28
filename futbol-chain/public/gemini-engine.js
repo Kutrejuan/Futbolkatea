@@ -1,9 +1,7 @@
 /**
- * AA Epailearen Motor Bikoitza eta Kuota-Babestua (v5):
- * 1. Wikipedia API Publikoa (100% Doakoa eta mugarik gabea): 2025/26 eta 2026/27ko plantillak denbora errealean deskargatzen ditu.
- * 2. Multi-Model & Multi-Provider (Autodiscovery-rekin):
- *    - Groq Cloud API (`gsk_...` gakoak, 100% doan 14.400 partida/egun): Zure kontuan aktibo dauden modeloak (`openai/gpt-oss-120b`, `llama-4`, `qwen`...) automatikoki detektatu eta erabiltzen ditu.
- *    - Google Gemini API (`AIza...` gakoak): Doako kuota altua duten modeloak probatzen ditu.
+ * AA Epailearen Motor Bikoitza eta Kuota-Babestua (v6):
+ * - FUTBOLAREN HISTORIA OSOA (1950eko hamarkadatik 2026/27 denboraldira arte: Pelé, Cruyff, Bakero, Maradona, Messi, Yamal...).
+ * - Wikipedia API Publikoa (100% Doakoa) + AA-ren ezagutza historiko osoa.
  */
 
 export const GEMINI_FREE_MODELS = [
@@ -64,10 +62,10 @@ async function fetchLivePlayerContext(playerName) {
           )
         )
         .map((line) => line.replace(/\[\[|\]\]/g, '').trim())
-        .slice(0, 30)
+        .slice(0, 35)
         .join(' | ');
 
-      return `[${lang.toUpperCase()} Wiki - ${topHit.title}]: ${extract}\nInfobox: ${clubLines}`;
+      return `[${lang.toUpperCase()} Wiki - ${topHit.title}]: ${extract}\nIbilbide osoa (Infobox): ${clubLines}`;
     } catch (_) {
       return '';
     }
@@ -78,7 +76,7 @@ async function fetchLivePlayerContext(playerName) {
     fetchWikiLang('es', cleanName)
   ]);
 
-  const result = `=== DATU EGUNERATUAK (2026): "${cleanName}" ===\n${enInfo}\n${esInfo}`.trim();
+  const result = `=== JOKALARIAREN IBILBIDE HISTORIKO OSOA (1950-2026): "${cleanName}" ===\n${enInfo}\n${esInfo}`.trim();
   wikiCache.set(cacheKey, result);
   return result;
 }
@@ -100,35 +98,40 @@ export function buildVerifyPrompt(chain, liveContext = '') {
 
   const pairsList = [];
   for (let i = 0; i < chain.length - 1; i++) {
-    pairsList.push(`Bikotea ${i + 1}: "${chain[i]}" <-> "${chain[i + 1]}"`);
+    pairsList.push(`Katebegia ${i + 1}: "${chain[i]}" <-> "${chain[i + 1]}"`);
   }
 
-  return `Nazioarteko futbolaren historian eta EGUNGO (2024/25, 2025/26 eta 2026/27 denboraldietako) plantilletan aditua den VAR epailea zara.
-Gaurko data: 2026ko azaroa da (2026/27 denboraldia martxan dago).
+  return `Futbolaren HISTORIA OSOAN (1950eko hamarkadatik —Pelé, Di Stéfano, Cruyff, Maradona, Bakero, Zidane— gaur egungo 2026/27 denboraldira arte) aditua den VAR epailea zara.
 GARRANTZITSUA: Testu, azalpen eta iruzkin guztiak EUSKARAZ idatzi behar dituzu.
 
 JOKALARIAK PROPOSATUTAKO KATEA:
 ${formattedChain}
 
-AZTERTU BEHARREKO BIKOTEAK:
+AZTERTU BEHARREKO LOTURAK (${pairsList.length} guztira):
 ${pairsList.join('\n')}
 
-🌐 DENBORA ERREALEAN INTERNETETIK (WIKIPEDIA 2026) DESKARGATUTAKO FITXAKETA ETA KLUB DATUAK:
+📚 JOKALARIEN IBILBIDE HISTORIKO OSOA (WIKIPEDIAKO INFOBOX DATUAK, 1950-2026):
 --------------------------------------------------------------------------------
 ${liveContext}
 --------------------------------------------------------------------------------
 
-⚠️ AGINDU KRITIKOA (LEHENTASUNA GOIKO WIKIPEDIAKO DATU EGUNERATUEI):
-1. Zure barne-entrenamenduko memoria zaharra da! GOIKO "DENBORA ERREALEAN INTERNETETIK DESKARGATUTAKO DATUAK" atalean agertzen diren klubak eta urteak (2025, 2026, currentclub, clubs1, clubs2...) EGIA ABSOLUTUA dira.
-2. Goiko datuetan ikusten baduzu bi jokalarik klub bera dutela (adib. "Barcelona", "Real Sociedad", "Inter Miami"...) 2025ean edo 2026an (edo beste edozein urtetan solapatzen direla), BALIOZKOA ("valid": true) da!
-3. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
-   - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "rodrig hernandez", "gordon", "casiyas"). Identifikatu beti katea baliozko egiten duen benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
-4. TALDEKIDE IZATEAREN ARAUA:
-   - Bi futbolarik baliozko katebegia osatzen dute baldin eta:
-     a) Klub ofizial bereko LEHEN TALDEKO plantillan denboraldi edo urte berean bat egin bazuten (iraganean EDO 2024/25, 2025/26 zein 2026/27 denboraldietan).
+⚠️ EGIAZTAPEN ARAUAK (HISTORIA OSOA: 1950etik 2026ra):
+1. GARAI GUZTIAK DIRA BALIOZKOAK (1950 - 2026):
+   - Jokalariek FUTBOLAREN HISTORIAKO EDOZEIN URTETAN (60ko, 70eko, 80ko, 90eko, 2000ko, 2010eko hamarkadetan EDO 2020-2026 bitartean) bat egin ahal izan dute!
+   - EZ mugatu azken denboraldietara! Konbinatu zure ezagutza historiko osoa eta goiko Wikipediako ibilbide-datuak (Infobox-eko years1/clubs1... eta baita 2025/2026ko currentclub ere).
+2. TALDEKIDE IZATEAREN ARAUA:
+   - Ondoz ondoko bi futbolarik baliozko katebegia osatzen dute baldin eta:
+     a) Klub ofizial bereko LEHEN TALDEKO plantillan denboraldi edo urte berean bat egin bazuten (historiako edozein urtetan, 1950etik 2026ra).
      b) Edo SELEKZIO NAZIONAL ABSOLUTU berean urte/garai berean bat egin bazuten.
-5. BIDERIK MOTZENA (OPTIMAL PATH):
-   - Bilatu zein izango zen katerik MOTZENA (tarteko urrats gutxien dituena) "${startPlayer}" eta "${endPlayer}" lotzeko (goiko 2025/26 eta 2026/27ko plantillak ere kontuan hartuz).
+3. "steps" ZERRENDA DERRIGORREZKOA DA:
+   - "steps" array-ak DERRIGORREZ izan behar ditu ${pairsList.length} elementu (bikote bakoitzeko bat, nahiz eta katea 2 jokalarikoa izan eta tarteko katebegirik ez egon!). Inoiz ez utzi "steps" hutsik!
+4. BIDERIK MOTZENA (OPTIMAL PATH) — BELAUNALDI EZBERDINEN ARTEKO ZUBIAK:
+   - Bilatu zein den katerik MOTZENA "${startPlayer}" eta "${endPlayer}" lotzeko futbolaren historia osoan zehar (1950-2026).
+   - Bi jokalariak garai ezberdinetakoak badira (adibidez, Mohamed Salah [2010-2026] eta José Mari Bakero [1980-1997]), bilatu belaunaldiak lotzen dituzten "zubi-jokalari" errealak!
+     * Adibidez, Salah -> Pepe Reina (Liverpool/Erroma) edo Zlatan Ibrahimović / Dani Alves -> Pep Guardiola edo Rivaldo edo Luis Enrique (FC Barcelona 1990s) -> José Mari Bakero (FC Barcelona 1988-1996).
+   - INOIZ EZ esan ez dagoela loturarik bi jokalari ezagunen artean! Ia futbolari guztiak lotu daitezke 1, 2 edo 3 tarteko katebegirekin historia osoa (1950-2026) erabiliz.
+5. ZUZENKETA FONETIKOA / ORTOGRAFIKOA:
+   - Erabiltzaileak izen bat gaizki idatzi, abizena bakarrik jarri edo ahotsez esan dezake (adib: "mesi", "guedes", "rodrig hernandez", "gordon", "casiyas"). Identifikatu beti benetako futbolaria eta itzuli bere izen-abizen ofizialak "correctedChain" zerrendan.
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
@@ -139,20 +142,32 @@ Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak 
       "from": "1. Izen Ofiziala",
       "to": "2. Izen Ofiziala",
       "valid": true,
-      "teams": "Bat egin zuten Kluba edo Selekzioa",
-      "period": "Bat egindako denboraldiak edo urteak (adib: 2026-orain edo 2004-2015)",
-      "explanation": "Azalpen laburra EUSKARAZ elkarrekin egon ziren edo dauden denboraldiei buruz (2025/26 eta 2026/27 barne), edo zergatik EZ zuten bat egin azaltzeko"
+      "teams": "Bat egin zuten Kluba edo Selekzioa (edo 'Ez ziren taldekide izan')",
+      "period": "Bat egindako urteak (adib: 1988-1996, 2004-2015 edo 2025-orain)",
+      "explanation": "Azalpen laburra EUSKARAZ elkarrekin egon ziren garaiari buruz, edo zergatik EZ zuten bat egin azaltzeko"
     }
   ],
   "optimalPath": {
-    "chain": ["Hasierako Izen Ofiziala", "1. Katebegi Optimoa", "Amaierako Izen Ofiziala"],
-    "stepsCount": 2,
+    "chain": ["Hasierako Izen Ofiziala", "1. Katebegi Optimoa", "2. Katebegi Optimoa", "Amaierako Izen Ofiziala"],
+    "stepsCount": 3,
     "steps": [
       {
         "from": "Hasierako Izen Ofiziala",
         "to": "1. Katebegi Optimoa",
         "teams": "Kluba edo Selekzioa",
-        "period": "Urteak / Denboraldiak"
+        "period": "Urteak"
+      },
+      {
+        "from": "1. Katebegi Optimoa",
+        "to": "2. Katebegi Optimoa",
+        "teams": "Kluba edo Selekzioa",
+        "period": "Urteak"
+      },
+      {
+        "from": "2. Katebegi Optimoa",
+        "to": "Amaierako Izen Ofiziala",
+        "teams": "Kluba edo Selekzioa",
+        "period": "Urteak"
       }
     ],
     "commentary": "Epailearen iruzkin laburra EUSKARAZ jokalariaren katea eta bide optimoa alderatuz"
@@ -178,9 +193,6 @@ export function extractJsonFromText(text) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Groq-en aktibo dauden testu-modeloak automatikoki detektatzen ditu
- */
 async function discoverGroqModels(apiKey) {
   if (cachedGroqModels && cachedGroqModels.length > 0) {
     return cachedGroqModels;
@@ -203,7 +215,6 @@ async function discoverGroqModels(apiKey) {
           !id.includes('vision')
       );
 
-    // Lehenetsi modelo adimentsuenak: gpt-oss-120b, llama-4, llama-3, qwen
     available.sort((a, b) => {
       const score = (id) => {
         if (id === 'openai/gpt-oss-120b') return 100;
@@ -225,9 +236,6 @@ async function discoverGroqModels(apiKey) {
   return GROQ_FALLBACK_MODELS;
 }
 
-/**
- * Groq API euskarria (gsk_... gakoak): 14.400 kontsulta DOAN egunean.
- */
 async function callGroqVerification(prompt, apiKey) {
   const models = await discoverGroqModels(apiKey);
   let lastError = null;
@@ -248,7 +256,7 @@ async function callGroqVerification(prompt, apiKey) {
             {
               role: 'system',
               content:
-                'VAR epaile aditua zara. Erantzun BETI baliozko JSON formatuan eta azalpenak EUSKARAZ. Erabili erabiltzaileak emandako Wikipediako 2026ko datuak egia absolutu gisa.'
+                'Futbolaren HISTORIA OSOAN (1950eko hamarkadatik 2026/27 denboraldira arte) aditua den VAR epailea zara. Erantzun BETI baliozko JSON formatuan eta azalpenak EUSKARAZ. Erabili bai zure ezagutza historiko osoa (60ko, 70eko, 80ko, 90eko, 2000ko, 2010eko hamarkadak) eta bai erabiltzaileak emandako Wikipediako datu eguneratuak (2025/26 eta 2026/27).'
             },
             { role: 'user', content: prompt }
           ]
@@ -287,11 +295,10 @@ export async function callGeminiVerification(chain, apiKey) {
 
   const trimmedKey = apiKey.trim();
 
-  // 1. Deskargatu denbora errealean jokalarien 2026ko Wikipedia/Infobox fitxaketak (0 kuota gastatzen du)
+  // 1. Deskargatu denbora errealean jokalarien ibilbide osoa (1950-2026) Wikipediatik
   const liveContext = await gatherChainLiveContext(chain);
   const prompt = buildVerifyPrompt(chain, liveContext);
 
-  // Gakoa Groq-ekoa bada (gsk_...), zuzenean Groq erabili
   if (trimmedKey.startsWith('gsk_')) {
     return await callGroqVerification(prompt, trimmedKey);
   }
