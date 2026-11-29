@@ -410,8 +410,9 @@ function extractStintsFromWikitext(wikitext, extractText = '') {
     }
 
     for (let i = 1; i <= 20; i++) {
-      const rawClub = fields[`clubs${i}`] || fields[`club${i}`];
-      const rawYrs = fields[`years${i}`] || fields[`year${i}`];
+      // SOILIK jokalari gisa ("clubs1" / "years1"); INOIZ EZ "managerclubs1" / "manageryears1" (entrenatzaile aroa)!
+      const rawClub = fields[`clubs${i}`];
+      const rawYrs = fields[`years${i}`];
       const team = normalizeTeamName(rawClub);
       const range = parseYearsRange(rawYrs);
       if (team && range) {
@@ -419,9 +420,11 @@ function extractStintsFromWikitext(wikitext, extractText = '') {
       }
     }
 
-    if (fields.currentclub || fields.club) {
+    // SOILIK gehitu currentclub baldin eta ez bada entrenatzailea (manageryears1 ez badago eta years1..20 azken urtea >= 2024 bada)
+    const isManager = Boolean(fields.manageryears1 || fields.managerclubs1 || fields['equipos_entrenados']);
+    if (!isManager && (fields.currentclub || fields.club)) {
       const curTeam = normalizeTeamName(fields.currentclub || fields.club);
-      if (curTeam && !stints.some((s) => s[0] === curTeam && s[2] >= 2025)) {
+      if (curTeam && !stints.some((s) => s[0] === curTeam && s[2] >= 2024)) {
         stints.push([curTeam, 2025, 2026]);
       }
     }
@@ -431,7 +434,8 @@ function extractStintsFromWikitext(wikitext, extractText = '') {
       const rawNyrs = fields[`nationalyears${i}`];
       if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic/i.test(rawNat)) {
         const natTeam = normalizeTeamName(rawNat);
-        const range = parseYearsRange(rawNyrs) || [2015, 2026];
+        // EZ asmatu [2015, 2026] erretiratutako jokalarientzat! Soilik urte erreala badago:
+        const range = parseYearsRange(rawNyrs);
         if (natTeam && range) {
           stints.push([natTeam, range[0], range[1]]);
         }
@@ -616,12 +620,12 @@ async function fetchLivePlayerContext(playerName) {
     (enData?.title ? findPlayerInVerifiedDb(enData.title) : null) ||
     (esData?.title ? findPlayerInVerifiedDb(esData.title) : null);
 
+  // Ziurtatu azken jokalaria aurkitutakoan, soilik JOKALARI gisa izandako etapak direla:
+  // Jokalaria gure VERIFIED_PLAYERS_DB-n badago, bere DBko etapak SOILIK erabili (entrenatzaile etapak %100 baztertzeko!)
   const canonicalName = wikiTitleMatchKey || enData?.title || esData?.title || cleanName;
-  const combinedStints = [
-    ...(wikiTitleMatchKey ? VERIFIED_PLAYERS_DB[wikiTitleMatchKey] : []),
-    ...(enData?.stints || []),
-    ...(esData?.stints || [])
-  ];
+  const combinedStints = wikiTitleMatchKey
+    ? [...VERIFIED_PLAYERS_DB[wikiTitleMatchKey]]
+    : [...(enData?.stints || []), ...(esData?.stints || [])];
 
   parsedStintsCache.set(cacheKey, {
     canonicalName,
