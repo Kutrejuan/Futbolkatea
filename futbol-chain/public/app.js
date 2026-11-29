@@ -343,6 +343,29 @@ function setupEventListeners() {
     rulesModal.classList.add('hidden');
   });
 
+  // Admin Modu Sekretua: Sakatu 3 aldiz jarraian goiko logoa API Gakoaren botoia agertzeko/ezkutatzeko
+  const brandLogo = document.querySelector('.brand-logo');
+  const btnApiKeyModalEl = document.getElementById('btnApiKeyModal');
+  let logoClicks = 0;
+  let logoClickTimer = null;
+
+  if (brandLogo && btnApiKeyModalEl) {
+    brandLogo.style.cursor = 'pointer';
+    brandLogo.addEventListener('click', () => {
+      logoClicks++;
+      clearTimeout(logoClickTimer);
+      logoClickTimer = setTimeout(() => {
+        logoClicks = 0;
+      }, 1200);
+
+      if (logoClicks >= 3) {
+        logoClicks = 0;
+        const isNowHidden = btnApiKeyModalEl.classList.toggle('hidden');
+        showToast(isNowHidden ? '🔒 Admin modua ezkutatuta' : '🛠️ Admin modua aktibatuta (🔑 API Gakoa)');
+      }
+    });
+  }
+
   document.getElementById('btnApiKeyModal').addEventListener('click', () => {
     apiKeyInput.value = getStoredApiKey();
     apiKeyModal.classList.remove('hidden');
