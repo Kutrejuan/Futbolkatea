@@ -1,64 +1,29 @@
-import { callGeminiVerification } from './gemini-engine.js?v=14';
+import { callGeminiVerification } from './gemini-engine.js?v=17';
+import {
+  TIER_1_SUPERSTARS,
+  TIER_2_KNOWN_STARTERS,
+  TIER_3_LALIGA_AND_EURO_CLUBS,
+  TIER_4_LEGENDS
+} from './players-pool.js?v=17';
 
 // ============================================================================
-// SORGAILU DINAMIKOA: 365 EGUNEKO ERRONKAK ETA MILAKA KONBINAZIO ERREPIKAPENIK GABE
+// SORGAILU DINAMIKOA: 560+ FUTBOLARI POPULARITATEAREN ETA LIGAREN ARABERA SAILKATUTA
+// - TIER 1 (~130 Mega-izarrak: Urrezko Baloiko hautagaiak, Real Madrid, Barça, City, Arsenal, Bayern, PSG...)
+// - TIER 2 (~170 Titular Ezagunak: Athletic, Real Sociedad, Atlético, Betis, Villarreal, Premier, Calcio, Bundesliga...)
+// - TIER 3 (~170 Jokalari Espezifikoak: LaLigako 20 taldeak [Getafe, Alavés, Osasuna, Mallorca, Rayo...] + Eredivisie, Portugal, Champions...)
+// - TIER 4 (~95 Kondaira Historikoak: 1960-2005)
 // ============================================================================
 
-// 1. Egungo eta azken urteetako izarrak (2015-2026) — Euskal jokalariak barne
-const POOL_MODERN = [
-  'Lionel Messi', 'Cristiano Ronaldo', 'Kylian Mbappé', 'Erling Haaland',
-  'Lamine Yamal', 'Nico Williams', 'Mikel Oyarzabal', 'Jude Bellingham',
-  'Vinícius Júnior', 'Antoine Griezmann', 'Robert Lewandowski', 'Mohamed Salah',
-  'Kevin De Bruyne', 'Luka Modrić', 'Toni Kroos', 'Karim Benzema',
-  'Neymar Jr', 'Harry Kane', 'Bukayo Saka', 'Cole Palmer',
-  'Pedri', 'Gavi', 'Rodri Hernández', 'Mikel Merino',
-  'Takefusa Kubo', 'Iñaki Williams', 'Unai Simón', 'Álex Remiro',
-  'Martin Ødegaard', 'Zlatan Ibrahimović', 'Luis Suárez', 'Sergio Ramos',
-  'Gerard Piqué', 'Sergio Busquets', 'Jordi Alba', 'Thibaut Courtois',
-  'Manuel Neuer', 'Thomas Müller', 'Marco Reus', 'Paulo Dybala',
-  'Ángel Di María', 'Lautaro Martínez', 'Julián Álvarez', 'Achraf Hakimi',
-  'Bernardo Silva', 'Bruno Fernandes', 'Rafael Leão', 'Victor Osimhen',
-  'Khvicha Kvaratskhelia', 'Florian Wirtz', 'Jamal Musiala', 'Dani Carvajal'
-];
-
-// 2. Urrezko aro modernoa (2000-2016)
-const POOL_CLASSIC_2000S = [
-  'Andrés Iniesta', 'Xavi Hernández', 'Xabi Alonso', 'Iker Casillas',
-  'Carles Puyol', 'David Villa', 'Fernando Torres', 'Aritz Aduriz',
-  'Raúl González', 'Ronaldinho', 'Ronaldo Nazário', 'Zinedine Zidane',
-  'Thierry Henry', 'David Beckham', 'Wayne Rooney', 'Steven Gerrard',
-  'Frank Lampard', 'Didier Drogba', 'Samuel Eto\'o', 'Kaká',
-  'Andrea Pirlo', 'Gianluigi Buffon', 'Francesco Totti', 'Alessandro Del Piero',
-  'Paolo Maldini', 'Filippo Inzaghi', 'Andriy Shevchenko', 'Arjen Robben',
-  'Franck Ribéry', 'Bastian Schweinsteiger', 'Philipp Lahm', 'Miroslav Klose',
-  'Patrick Vieira', 'Dennis Bergkamp', 'Ruud van Nistelrooy', 'Robin van Persie',
-  'Wesley Sneijder', 'Luis Figo', 'Deco', 'Ricardo Carvalho',
-  'Roberto Carlos', 'Cafú', 'Rivaldo', 'Adriano Imperador',
-  'Carlos Tevez', 'Sergio Agüero', 'Javier Mascherano', 'Juan Román Riquelme',
-  'Diego Forlán', 'Cesc Fàbregas', 'David Silva', 'Joseba Etxeberria',
-  'Julen Guerrero', 'Xabi Prieto', 'Nihat Kahveci', 'Darko Kovačević'
-];
-
-// 3. Kondairak (80ko eta 90eko hamarkadak)
-const POOL_LEGENDS_80_90 = [
-  'Diego Maradona', 'Romário', 'Gabriel Batistuta', 'Roberto Baggio',
-  'Marco van Basten', 'Ruud Gullit', 'Frank Rijkaard', 'Ronald Koeman',
-  'Michael Laudrup', 'Hristo Stoichkov', 'Gheorghe Hagi', 'Lothar Matthäus',
-  'Jürgen Klinsmann', 'Franco Baresi', 'Javier Zanetti', 'Clarence Seedorf',
-  'Edgar Davids', 'Patrick Kluivert', 'Marcel Desailly', 'Laurent Blanc',
-  'Fabien Barthez', 'Eric Cantona', 'Ryan Giggs', 'Paul Scholes',
-  'Alan Shearer', 'Davor Šuker', 'Predrag Mijatović', 'Fernando Hierro',
-  'Pep Guardiola', 'Luis Enrique', 'Andoni Zubizarreta', 'Txiki Begiristain',
-  'José Mari Bakero', 'Julio Salinas', 'Bebeto', 'Dunga'
-];
-
-// Saio honetan dagoeneko atera diren bikoteak gordetzeko (ez errepikatzeko)
 const seenCombos = new Set();
 
-function pickRandomDistinct(poolA, poolB, maxTries = 40) {
+function cleanDisplayName(name) {
+  return String(name).trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+
+function pickRandomDistinct(poolA, poolB, maxTries = 50) {
   for (let i = 0; i < maxTries; i++) {
-    const start = poolA[Math.floor(Math.random() * poolA.length)];
-    const end = poolB[Math.floor(Math.random() * poolB.length)];
+    const start = cleanDisplayName(poolA[Math.floor(Math.random() * poolA.length)]);
+    const end = cleanDisplayName(poolB[Math.floor(Math.random() * poolB.length)]);
     if (start === end) continue;
     const key = [start, end].sort().join('||');
     if (!seenCombos.has(key)) {
@@ -66,49 +31,59 @@ function pickRandomDistinct(poolA, poolB, maxTries = 40) {
       return { start, end };
     }
   }
-  // Fallback
-  const start = poolA[Math.floor(Math.random() * poolA.length)];
-  let end = poolB[Math.floor(Math.random() * poolB.length)];
-  if (start === end) end = poolB[(poolB.indexOf(start) + 1) % poolB.length];
+  const start = cleanDisplayName(poolA[Math.floor(Math.random() * poolA.length)]);
+  let end = cleanDisplayName(poolB[Math.floor(Math.random() * poolB.length)]);
+  if (start === end) end = cleanDisplayName(poolB[(poolB.indexOf(start) + 1) % poolB.length]);
   return { start, end };
 }
 
 /**
- * Erronka sortzailea zailtasunaren arabera (Milaka konbinazio desberdin)
+ * Erronka sortzailea 4 zailtasun mailen eta Popularitate Indizearen arabera:
+ * - erraza: Tier 1 <-> Tier 1 (Mega-izarrak soilik: Mbappé, Lamine, Haaland, Messi, Nico Williams...)
+ * - erdipurdi: Tier 1/2 <-> Tier 2 (LaLiga, Premier, Serie A eta Bundesligako titular ezagunak)
+ * - zaila: Tier 2/3 <-> Tier 3 (LaLigako 20 taldeak [David Soria, Toni Martínez, Budimir...], Eredivisie, Portugal, Napoli, Rangers...)
+ * - kondaira: Tier 1/2 <-> Tier 4 (60/70/80/90eko kondaira historikoak)
  */
 function generateRandomChallengeByDifficulty(difficulty) {
-  if (difficulty === 'facil') {
-    const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_MODERN);
+  if (difficulty === 'erraza' || difficulty === 'facil') {
+    const { start, end } = pickRandomDistinct(TIER_1_SUPERSTARS, TIER_1_SUPERSTARS);
     return {
       start,
       end,
-      hint: `MAILA ERRAZA: ${start} ↔ ${end}`
+      hint: `🟢 MAILA ERRAZA: ${start} ↔ ${end}`
     };
   }
 
-  if (difficulty === 'medio') {
-    const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_CLASSIC_2000S);
+  if (difficulty === 'erdipurdi' || difficulty === 'medio') {
+    const poolA = Math.random() < 0.5 ? TIER_1_SUPERSTARS : TIER_2_KNOWN_STARTERS;
+    const { start, end } = pickRandomDistinct(poolA, TIER_2_KNOWN_STARTERS);
     return {
       start,
       end,
-      hint: `MAILA ERTAINA: ${start} ↔ ${end}`
+      hint: `🟡 ERDIPURDI MAILA: ${start} ↔ ${end}`
     };
   }
 
-  // 'leyenda'
-  const { start, end } = pickRandomDistinct(POOL_MODERN, POOL_LEGENDS_80_90);
+  if (difficulty === 'zaila') {
+    const poolA = Math.random() < 0.45 ? TIER_2_KNOWN_STARTERS : TIER_3_LALIGA_AND_EURO_CLUBS;
+    const { start, end } = pickRandomDistinct(poolA, TIER_3_LALIGA_AND_EURO_CLUBS);
+    return {
+      start,
+      end,
+      hint: `🟠 MAILA ZAILA: ${start} ↔ ${end}`
+    };
+  }
+
+  // 'kondaira' / 'leyenda'
+  const poolA = Math.random() < 0.65 ? TIER_1_SUPERSTARS : TIER_2_KNOWN_STARTERS;
+  const { start, end } = pickRandomDistinct(poolA, TIER_4_LEGENDS);
   return {
     start,
     end,
-    hint: `KONDAIRA MAILA: ${start} ↔ ${end}`
+    hint: `🔴 KONDAIRA MAILA: ${start} ↔ ${end}`
   };
 }
 
-/**
- * Eguneko Erronka Deterministikoa (YYYY-MM-DD dataren araberako hazia)
- * Egun bakoitzean erronka berri bat sortzen du urteko 365 egunetan,
- * eta lagun guztiei erronka BERA ateratzen zaie egun horretan.
- */
 function getDailyChallengeForToday() {
   const now = new Date();
   const yyyy = now.getFullYear();
@@ -116,7 +91,6 @@ function getDailyChallengeForToday() {
   const dd = String(now.getDate()).padStart(2, '0');
   const dateStr = `${yyyy}-${mm}-${dd}`;
 
-  // Hash deterministikoa datatik abiatuta
   let hash = 2166136261;
   for (let i = 0; i < dateStr.length; i++) {
     hash ^= dateStr.charCodeAt(i);
@@ -125,11 +99,11 @@ function getDailyChallengeForToday() {
   const seed1 = Math.abs(hash);
   const seed2 = Math.abs(Math.imul(hash ^ 0x9e3779b9, 16777619));
 
-  const combinedClassic = [...POOL_CLASSIC_2000S, ...POOL_LEGENDS_80_90];
-  const start = POOL_MODERN[seed1 % POOL_MODERN.length];
-  let end = combinedClassic[seed2 % combinedClassic.length];
+  const dailyTargets = [...TIER_2_KNOWN_STARTERS, ...TIER_4_LEGENDS];
+  const start = cleanDisplayName(TIER_1_SUPERSTARS[seed1 % TIER_1_SUPERSTARS.length]);
+  let end = cleanDisplayName(dailyTargets[seed2 % dailyTargets.length]);
   if (start === end) {
-    end = combinedClassic[(seed2 + 7) % combinedClassic.length];
+    end = cleanDisplayName(dailyTargets[(seed2 + 7) % dailyTargets.length]);
   }
 
   return {
@@ -565,10 +539,26 @@ async function handleVerifyChain() {
 
     state.lastResult = verificationResult;
 
+    // INOIZ EZ gainidatzi erabiltzailearen kutxak beste jokalari batzuekin!
+    // Soilik maiuskulak/azentuak zuzendu izen bera bada.
     if (Array.isArray(verificationResult.correctedChain) && verificationResult.correctedChain.length === fullChain.length) {
-      startPlayerInput.value = verificationResult.correctedChain[0];
-      endPlayerInput.value = verificationResult.correctedChain[verificationResult.correctedChain.length - 1];
-      state.intermediateSteps = verificationResult.correctedChain.slice(1, -1);
+      const isSimilar = (a, b) => {
+        const cleanA = a.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const cleanB = b.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return cleanB.includes(cleanA.slice(0, 4)) || cleanA.includes(cleanB.slice(0, 4));
+      };
+      if (isSimilar(startPlayer, verificationResult.correctedChain[0])) {
+        startPlayerInput.value = verificationResult.correctedChain[0];
+      }
+      const lastIdx = fullChain.length - 1;
+      if (isSimilar(endPlayer, verificationResult.correctedChain[lastIdx])) {
+        endPlayerInput.value = verificationResult.correctedChain[lastIdx];
+      }
+      for (let i = 0; i < state.intermediateSteps.length; i++) {
+        if (isSimilar(state.intermediateSteps[i], verificationResult.correctedChain[i + 1])) {
+          state.intermediateSteps[i] = verificationResult.correctedChain[i + 1];
+        }
+      }
       renderIntermediateSteps();
     }
 

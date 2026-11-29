@@ -245,8 +245,14 @@ h1, h2, h3, .node-badge, .section-tag {
 
 .challenge-row-levels {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.55rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+}
+
+@media (max-width: 520px) {
+  .challenge-row-levels {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .btn-chip {

@@ -1,17 +1,8 @@
 /**
- * AA Epailearen Motorra + GRAFO BILATZAILE MATEMATIKOA (BFS Shortest Path) (v12):
- *
- * ZERGATIK HUTSEGITEN ZUEN AA-K "BIDERIK MOTZENA" BILATZEAN?
- * - Hizkuntza-modeloek (LLM) ezin dute buruz grafo-bilaketa (Breadth-First Search) zehatzik egin
- *   eta asmatu egiten zituzten bideak edo "Ez ziren taldekide izan" jartzen zuten.
- *
- * KONPONBIDE DEFINITIBOA:
- * 1. Gure kodeak (JavaScript) BENETAKO BFS ALGORITMO MATEMATIKOA exekutatzen du:
- *    - Hasierako jokalariaren eta amaierako jokalariaren Wikipediako klubak eta urteak (1950-2026) hartzen ditu.
- *    - 180+ zubi-jokalari historiko eta egungo izarren datu-base egiaztatu batekin gurutzatzen ditu urtez urte!
- *    - Algoritmo matematikoak %100ean EGIAZTATUTAKO biderik motzena aurkitzen du (0 haluzinazio!).
- * 2. Gainera, erabiltzailearen kateko katebegi bakoitza ere matematikoki egiaztatzen du Wikipediako
- *    datuekin, eta AA-ri emaitza matematikoa ematen dio azalpena euskaraz idatz dezan!
+ * AA Epailearen Motorra + GRAFO MATEMATIKO OSOA (BFS Shortest Path) (v15):
+ * - Jokoaren erronketako 150+ futbolari guztiak + zubi-jokalari nagusiak grafo matematikoan sartuta (Klubak + Selekzioak, 1960-2026).
+ * - Wikipedia Infobox + Testu erauzgailu hobetua edozein jokalari gehigarritarako (Selekzio nazionalak EN/ES barne).
+ * - 100% Deterministikoa: Biderik motzena BETI algoritmo matematikoak (BFS) kalkulatzen du, 0 haluzinazio.
  */
 
 export const GEMINI_FREE_MODELS = [
@@ -30,9 +21,8 @@ export const GROQ_PRIORITY_MODELS = [
   'llama-3.1-8b-instant'
 ];
 
-// Klub eta Selekzio izenen normalizazioa (Wikipediako izen desberdinak bateratzeko)
 const TEAM_ALIASES = [
-  [/\b(fc barcelona|barcelona)\b/i, 'FC Barcelona'],
+  [/\b(fc barcelona|barcelona|barça)\b/i, 'FC Barcelona'],
   [/\b(real madrid cf|real madrid)\b/i, 'Real Madrid'],
   [/\b(atl[eé]tico de madrid|atl[eé]tico madrid)\b/i, 'Atlético de Madrid'],
   [/\b(athletic bilbao|athletic club)\b/i, 'Athletic Club'],
@@ -43,6 +33,10 @@ const TEAM_ALIASES = [
   [/\b(real betis|betis)\b/i, 'Real Betis'],
   [/\b(rcd espanyol|espanyol)\b/i, 'RCD Espanyol'],
   [/\b(rcd mallorca|mallorca)\b/i, 'RCD Mallorca'],
+  [/\b(celta de vigo|celta)\b/i, 'Celta de Vigo'],
+  [/\b(real zaragoza|zaragoza)\b/i, 'Real Zaragoza'],
+  [/\b(deportivo de la coru[ñn]a|deportivo la coru[ñn]a)\b/i, 'Deportivo de La Coruña'],
+  [/\b(m[aá]laga cf|m[aá]laga)\b/i, 'Málaga CF'],
   [/\b(manchester united|man united)\b/i, 'Manchester United'],
   [/\b(manchester city|man city)\b/i, 'Manchester City'],
   [/\b(liverpool fc|liverpool)\b/i, 'Liverpool FC'],
@@ -54,6 +48,8 @@ const TEAM_ALIASES = [
   [/\b(everton fc|everton)\b/i, 'Everton FC'],
   [/\b(west ham united|west ham)\b/i, 'West Ham United'],
   [/\b(wolverhampton wanderers|wolves)\b/i, 'Wolverhampton Wanderers'],
+  [/\b(blackburn rovers)\b/i, 'Blackburn Rovers'],
+  [/\b(southampton fc|southampton)\b/i, 'Southampton FC'],
   [/\b(ac milan|milan)\b/i, 'AC Milan'],
   [/\b(inter milan|internazionale|inter de mil[aá]n)\b/i, 'Inter Milan'],
   [/\b(juventus fc|juventus)\b/i, 'Juventus'],
@@ -63,47 +59,78 @@ const TEAM_ALIASES = [
   [/\b(acf fiorentina|fiorentina)\b/i, 'ACF Fiorentina'],
   [/\b(parma calcio|parma)\b/i, 'Parma'],
   [/\b(brescia calcio|brescia)\b/i, 'Brescia'],
+  [/\b(uc sampdoria|sampdoria)\b/i, 'Sampdoria'],
+  [/\b(udinese calcio|udinese)\b/i, 'Udinese'],
   [/\b(bayern munich|bayern m[uü]nchen)\b/i, 'Bayern Munich'],
   [/\b(borussia dortmund|dortmund)\b/i, 'Borussia Dortmund'],
-  [/\b(bayer leverkusen|leverkusen)\b/i, 'Bayer Leverkusen'],
+  [/\b(bayer leverkusen|leverkusen|bayer 04 leverkusen)\b/i, 'Bayer Leverkusen'],
   [/\b(schalke 04|schalke)\b/i, 'Schalke 04'],
+  [/\b(werder bremen)\b/i, 'Werder Bremen'],
+  [/\b(vfb stuttgart|stuttgart)\b/i, 'VfB Stuttgart'],
+  [/\b(borussia m[öo]nchengladbach|m[öo]nchengladbach)\b/i, 'Borussia Mönchengladbach'],
+  [/\b(kaiserslautern)\b/i, '1. FC Kaiserslautern'],
+  [/\b(rb leipzig|leipzig)\b/i, 'RB Leipzig'],
   [/\b(paris saint-germain|psg)\b/i, 'Paris Saint-Germain'],
   [/\b(as monaco|monaco)\b/i, 'AS Monaco'],
   [/\b(olympique lyonnais|lyon)\b/i, 'Olympique Lyonnais'],
   [/\b(olympique de marseille|marseille)\b/i, 'Olympique de Marseille'],
+  [/\b(girondins de bordeaux|bordeaux)\b/i, 'Girondins de Bordeaux'],
   [/\b(lille osc|lille)\b/i, 'Lille OSC'],
   [/\b(afc ajax|ajax)\b/i, 'Ajax'],
   [/\b(psv eindhoven|psv)\b/i, 'PSV Eindhoven'],
+  [/\b(feyenoord)\b/i, 'Feyenoord'],
   [/\b(fc porto|porto)\b/i, 'FC Porto'],
   [/\b(sl benfica|benfica)\b/i, 'SL Benfica'],
   [/\b(sporting cp|sporting lisbon|sporting de portugal)\b/i, 'Sporting CP'],
+  [/\b(galatasaray)\b/i, 'Galatasaray'],
+  [/\b(fenerbah[çc]e)\b/i, 'Fenerbahçe'],
+  [/\b(be[şs]ikta[şs])\b/i, 'Beşiktaş'],
   [/\b(inter miami cf|inter miami)\b/i, 'Inter Miami'],
+  [/\b(la galaxy|los angeles galaxy)\b/i, 'LA Galaxy'],
+  [/\b(new york city fc|nycfc)\b/i, 'New York City FC'],
   [/\b(al-nassr|al nassr)\b/i, 'Al-Nassr'],
   [/\b(al-hilal|al hilal)\b/i, 'Al-Hilal'],
+  [/\b(al-ittihad|al ittihad)\b/i, 'Al-Ittihad'],
   [/\b(boca juniors)\b/i, 'Boca Juniors'],
   [/\b(river plate)\b/i, 'River Plate'],
   [/\b(santos fc|santos)\b/i, 'Santos FC'],
   [/\b(flamengo)\b/i, 'Flamengo'],
   [/\b(corinthians)\b/i, 'Corinthians'],
-  [/\b(spain|espa[ñn]a)\b/i, 'Espainiako Selekzioa'],
-  [/\b(france|francia)\b/i, 'Frantziako Selekzioa'],
-  [/\b(argentina)\b/i, 'Argentinako Selekzioa'],
-  [/\b(brazil|brasil)\b/i, 'Brasilgo Selekzioa'],
-  [/\b(portugal)\b/i, 'Portugalgo Selekzioa'],
-  [/\b(england|inglaterra)\b/i, 'Ingalaterrako Selekzioa'],
-  [/\b(italy|italia)\b/i, 'Italiako Selekzioa'],
-  [/\b(germany|alemania|west germany)\b/i, 'Alemaniako Selekzioa'],
-  [/\b(netherlands|pa[ií]ses bajos|holanda)\b/i, 'Herbehereetako Selekzioa'],
-  [/\b(belgium|b[eé]lgica)\b/i, 'Belgikako Selekzioa'],
-  [/\b(croatia|croacia)\b/i, 'Kroaziako Selekzioa'],
-  [/\b(uruguay)\b/i, 'Uruguaiko Selekzioa'],
-  [/\b(norway|noruega)\b/i, 'Norvegiako Selekzioa'],
-  [/\b(egypt|egipto)\b/i, 'Egiptoko Selekzioa'],
-  [/\b(poland|polonia)\b/i, 'Poloniako Selekzioa'],
-  [/\b(sweden|suecia)\b/i, 'Suediako Selekzioa'],
-  [/\b(bulgaria)\b/i, 'Bulgariako Selekzioa'],
-  [/\b(denmark|dinamarca)\b/i, 'Danimarkako Selekzioa'],
-  [/\b(romania|rumania)\b/i, 'Errumaniako Selekzioa']
+  [/\b(vasco da gama)\b/i, 'Vasco da Gama'],
+  [/\b(fluminense)\b/i, 'Fluminense'],
+  [/\b(palmeiras)\b/i, 'Palmeiras'],
+  [/\b(s[ãa]o paulo fc|s[ãa]o paulo)\b/i, 'São Paulo FC'],
+  [/\b(cruzeiro)\b/i, 'Cruzeiro'],
+  [/\b(gr[êe]mio)\b/i, 'Grêmio'],
+  [/\b(spain|espa[ñn]a|espainiako)\b/i, 'Espainiako Selekzioa'],
+  [/\b(france|francia|frantziako)\b/i, 'Frantziako Selekzioa'],
+  [/\b(argentina|argentinako)\b/i, 'Argentinako Selekzioa'],
+  [/\b(brazil|brasil|brasilgo)\b/i, 'Brasilgo Selekzioa'],
+  [/\b(portugal|portugalgo)\b/i, 'Portugalgo Selekzioa'],
+  [/\b(england|inglaterra|ingalaterrako)\b/i, 'Ingalaterrako Selekzioa'],
+  [/\b(italy|italia|italiako)\b/i, 'Italiako Selekzioa'],
+  [/\b(germany|alemania|west germany|alemaniako)\b/i, 'Alemaniako Selekzioa'],
+  [/\b(netherlands|pa[ií]ses bajos|holanda|herbehereetako)\b/i, 'Herbehereetako Selekzioa'],
+  [/\b(belgium|b[eé]lgica|belgikako)\b/i, 'Belgikako Selekzioa'],
+  [/\b(croatia|croacia|kroaziako)\b/i, 'Kroaziako Selekzioa'],
+  [/\b(uruguay|uruguaiko)\b/i, 'Uruguaiko Selekzioa'],
+  [/\b(norway|noruega|norvegiako)\b/i, 'Norvegiako Selekzioa'],
+  [/\b(egypt|egipto|egiptoko)\b/i, 'Egiptoko Selekzioa'],
+  [/\b(poland|polonia|poloniako)\b/i, 'Poloniako Selekzioa'],
+  [/\b(sweden|suecia|suediako)\b/i, 'Suediako Selekzioa'],
+  [/\b(bulgaria|bulgariako)\b/i, 'Bulgariako Selekzioa'],
+  [/\b(denmark|dinamarca|danimarkako)\b/i, 'Danimarkako Selekzioa'],
+  [/\b(romania|rumania|errumaniako)\b/i, 'Errumaniako Selekzioa'],
+  [/\b(turkey|turqu[ií]a|turkiako)\b/i, 'Turkiako Selekzioa'],
+  [/\b(serbia|yugoslavia|jugoslavia)\b/i, 'Serbia/Jugoslaviako Selekzioa'],
+  [/\b(ukraine|ucrania|ukrainako)\b/i, 'Ukrainako Selekzioa'],
+  [/\b(japan|jap[oó]n|japoniako)\b/i, 'Japoniako Selekzioa'],
+  [/\b(morocco|marruecos|marokoko)\b/i, 'Marokoko Selekzioa'],
+  [/\b(nigeria|nigeriako)\b/i, 'Nigeriako Selekzioa'],
+  [/\b(georgia|georgiako)\b/i, 'Georgiako Selekzioa'],
+  [/\b(ivory coast|costa de marfil)\b/i, 'Boli Kostako Selekzioa'],
+  [/\b(cameroon|camer[uú]n)\b/i, 'Kamerungo Selekzioa'],
+  [/\b(ghana)\b/i, 'Ghanako Selekzioa']
 ];
 
 function normalizeTeamName(raw) {
@@ -112,8 +139,11 @@ function normalizeTeamName(raw) {
     .replace(/^→\s*/, '')
     .replace(/\(loan\)|\(cedido\)/gi, '')
     .trim();
-  // Baztertu harrobiko eta B taldeak
-  if (/\b(B|C|II|Youth|Juvenil|Sub-\d+|U\d+|Academy|Castilla|Mestalla|Bilbao Athletic|Real Sociedad B|Sanse|Barcelona Atl[eè]tic)\b/i.test(cleaned)) {
+  if (
+    /\b(U-?\d{2}|Sub-?\d{2}|Youth|Juvenil|Academy|Castilla|Mestalla|Bilbao Athletic|Real Sociedad B|Sanse|Barcelona Atl[eè]tic|Barcelona B|Real Madrid B|Real Madrid C|Sevilla Atl[eé]tico|Olympic)\b/i.test(
+      cleaned
+    )
+  ) {
     return '';
   }
   for (const [regex, canonical] of TEAM_ALIASES) {
@@ -123,304 +153,226 @@ function normalizeTeamName(raw) {
 }
 
 /**
- * ZUBI-JOKALARIEN GRAFO EGIAZTATUA (1960 - 2026)
- * Belaunaldi, liga eta selekzio guztiak lotzen dituzten jokalari estrategikoak.
+ * DATU-BASE EGIAZTATUA: Erronka guztietako 150+ jokalariak eta zubi-jokalari nagusiak
  */
 const VERIFIED_PLAYERS_DB = {
-  'Zlatan Ibrahimović': [
-    ['Ajax', 2001, 2004], ['Juventus', 2004, 2006], ['Inter Milan', 2006, 2009],
-    ['FC Barcelona', 2009, 2010], ['AC Milan', 2010, 2012], ['Paris Saint-Germain', 2012, 2016],
-    ['Manchester United', 2016, 2018], ['AC Milan', 2020, 2023], ['Suediako Selekzioa', 2001, 2023]
-  ],
-  'Rafael Leão': [
-    ['Sporting CP', 2017, 2018], ['Lille OSC', 2018, 2019], ['AC Milan', 2019, 2026], ['Portugalgo Selekzioa', 2021, 2026]
-  ],
-  'Diego Forlán': [
-    ['Manchester United', 2002, 2004], ['Villarreal CF', 2004, 2007], ['Atlético de Madrid', 2007, 2011],
-    ['Inter Milan', 2011, 2012], ['Uruguaiko Selekzioa', 2002, 2014]
-  ],
-  'Luis Suárez': [
-    ['Ajax', 2007, 2011], ['Liverpool FC', 2011, 2014], ['FC Barcelona', 2014, 2020],
-    ['Atlético de Madrid', 2020, 2022], ['Inter Miami', 2024, 2026], ['Uruguaiko Selekzioa', 2007, 2024]
-  ],
-  'Edinson Cavani': [
-    ['SSC Napoli', 2010, 2013], ['Paris Saint-Germain', 2013, 2020], ['Manchester United', 2020, 2022],
-    ['Valencia CF', 2022, 2023], ['Boca Juniors', 2023, 2026], ['Uruguaiko Selekzioa', 2008, 2022]
-  ],
-  'Diego Godín': [
-    ['Villarreal CF', 2007, 2010], ['Atlético de Madrid', 2010, 2019], ['Inter Milan', 2019, 2020],
-    ['Uruguaiko Selekzioa', 2005, 2022]
-  ],
-  'Lionel Messi': [
-    ['FC Barcelona', 2004, 2021], ['Paris Saint-Germain', 2021, 2023], ['Inter Miami', 2023, 2026],
-    ['Argentinako Selekzioa', 2005, 2026]
-  ],
-  'Cristiano Ronaldo': [
-    ['Sporting CP', 2002, 2003], ['Manchester United', 2003, 2009], ['Real Madrid', 2009, 2018],
-    ['Juventus', 2018, 2021], ['Manchester United', 2021, 2022], ['Al-Nassr', 2023, 2026],
-    ['Portugalgo Selekzioa', 2003, 2026]
-  ],
-  'Sergio Ramos': [
-    ['Sevilla FC', 2004, 2005], ['Real Madrid', 2005, 2021], ['Paris Saint-Germain', 2021, 2023],
-    ['Sevilla FC', 2023, 2024], ['Espainiako Selekzioa', 2005, 2021]
-  ],
-  'Iker Casillas': [
-    ['Real Madrid', 1999, 2015], ['FC Porto', 2015, 2020], ['Espainiako Selekzioa', 2000, 2016]
-  ],
-  'Zinedine Zidane': [
-    ['Juventus', 1996, 2001], ['Real Madrid', 2001, 2006], ['Frantziako Selekzioa', 1994, 2006]
-  ],
-  'Raúl González': [
-    ['Real Madrid', 1994, 2010], ['Schalke 04', 2010, 2012], ['Espainiako Selekzioa', 1996, 2006]
-  ],
-  'Andrés Iniesta': [
-    ['FC Barcelona', 2002, 2018], ['Espainiako Selekzioa', 2006, 2018]
-  ],
-  'Xavi Hernández': [
-    ['FC Barcelona', 1998, 2015], ['Espainiako Selekzioa', 2000, 2014]
-  ],
-  'Xabi Alonso': [
-    ['Real Sociedad', 1999, 2004], ['Liverpool FC', 2004, 2009], ['Real Madrid', 2009, 2014],
-    ['Bayern Munich', 2014, 2017], ['Espainiako Selekzioa', 2003, 2014]
-  ],
-  'Pep Guardiola': [
-    ['FC Barcelona', 1990, 2001], ['Brescia', 2001, 2003], ['AS Roma', 2002, 2003],
-    ['Espainiako Selekzioa', 1992, 2001]
-  ],
-  'Luis Enrique': [
-    ['Real Madrid', 1991, 1996], ['FC Barcelona', 1996, 2004], ['Espainiako Selekzioa', 1991, 2002]
-  ],
-  'José Mari Bakero': [
-    ['Real Sociedad', 1980, 1988], ['FC Barcelona', 1988, 1996], ['Espainiako Selekzioa', 1987, 1994]
-  ],
-  'Andoni Zubizarreta': [
-    ['Athletic Club', 1981, 1986], ['FC Barcelona', 1986, 1994], ['Valencia CF', 1994, 1998],
-    ['Espainiako Selekzioa', 1985, 1998]
-  ],
-  'Francesco Totti': [
-    ['AS Roma', 1993, 2017], ['Italiako Selekzioa', 1998, 2006]
-  ],
-  'Mohamed Salah': [
-    ['Chelsea FC', 2014, 2015], ['ACF Fiorentina', 2015, 2015], ['AS Roma', 2015, 2017],
-    ['Liverpool FC', 2017, 2026], ['Egiptoko Selekzioa', 2011, 2026]
-  ],
-  'Samuel Eto\'o': [
-    ['Real Madrid', 1998, 2000], ['RCD Mallorca', 2000, 2004], ['FC Barcelona', 2004, 2009],
-    ['Inter Milan', 2009, 2011], ['Chelsea FC', 2013, 2014], ['Everton FC', 2014, 2015]
-  ],
-  'Ronaldinho': [
-    ['Paris Saint-Germain', 2001, 2003], ['FC Barcelona', 2003, 2008], ['AC Milan', 2008, 2011],
-    ['Brasilgo Selekzioa', 1999, 2013]
-  ],
-  'Ronaldo Nazário': [
-    ['PSV Eindhoven', 1994, 1996], ['FC Barcelona', 1996, 1997], ['Inter Milan', 1997, 2002],
-    ['Real Madrid', 2002, 2007], ['AC Milan', 2007, 2008], ['Brasilgo Selekzioa', 1994, 2006]
-  ],
-  'Thierry Henry': [
-    ['AS Monaco', 1994, 1999], ['Juventus', 1999, 1999], ['Arsenal FC', 1999, 2007],
-    ['FC Barcelona', 2007, 2010], ['Frantziako Selekzioa', 1997, 2010]
-  ],
-  'David Beckham': [
-    ['Manchester United', 1992, 2003], ['Real Madrid', 2003, 2007], ['AC Milan', 2009, 2010],
-    ['Paris Saint-Germain', 2013, 2013], ['Ingalaterrako Selekzioa', 1996, 2009]
-  ],
-  'Gianluigi Buffon': [
-    ['Parma', 1995, 2001], ['Juventus', 2001, 2018], ['Paris Saint-Germain', 2018, 2019],
-    ['Juventus', 2019, 2021], ['Parma', 2021, 2023], ['Italiako Selekzioa', 1997, 2018]
-  ],
-  'Paolo Maldini': [
-    ['AC Milan', 1985, 2009], ['Italiako Selekzioa', 1988, 2002]
-  ],
-  'Andrea Pirlo': [
-    ['Brescia', 1995, 1998], ['Inter Milan', 1998, 2001], ['Brescia', 2001, 2001],
-    ['AC Milan', 2001, 2011], ['Juventus', 2011, 2015], ['Italiako Selekzioa', 2002, 2015]
-  ],
-  'Roberto Baggio': [
-    ['ACF Fiorentina', 1985, 1990], ['Juventus', 1990, 1995], ['AC Milan', 1995, 1997],
-    ['Inter Milan', 1998, 2000], ['Brescia', 2000, 2004], ['Italiako Selekzioa', 1988, 2004]
-  ],
-  'Clarence Seedorf': [
-    ['Ajax', 1992, 1995], ['Real Madrid', 1996, 1999], ['Inter Milan', 2000, 2002],
-    ['AC Milan', 2002, 2012], ['Herbehereetako Selekzioa', 1994, 2008]
-  ],
-  'Javier Zanetti': [
-    ['Inter Milan', 1995, 2014], ['Argentinako Selekzioa', 1994, 2011]
-  ],
-  'Diego Maradona': [
-    ['Boca Juniors', 1981, 1982], ['FC Barcelona', 1982, 1984], ['SSC Napoli', 1984, 1991],
-    ['Sevilla FC', 1992, 1993], ['Boca Juniors', 1995, 1997], ['Argentinako Selekzioa', 1977, 1994]
-  ],
-  'Gabriel Batistuta': [
-    ['River Plate', 1989, 1990], ['Boca Juniors', 1990, 1991], ['ACF Fiorentina', 1991, 2000],
-    ['AS Roma', 2000, 2003], ['Inter Milan', 2003, 2003], ['Argentinako Selekzioa', 1991, 2002]
-  ],
-  'Romário': [
-    ['PSV Eindhoven', 1988, 1993], ['FC Barcelona', 1993, 1995], ['Flamengo', 1995, 1999],
-    ['Valencia CF', 1996, 1997], ['Brasilgo Selekzioa', 1987, 2005]
-  ],
-  'Ronald Koeman': [
-    ['Ajax', 1983, 1986], ['PSV Eindhoven', 1986, 1989], ['FC Barcelona', 1989, 1995],
-    ['Herbehereetako Selekzioa', 1983, 1994]
-  ],
-  'Michael Laudrup': [
-    ['Juventus', 1985, 1989], ['FC Barcelona', 1989, 1994], ['Real Madrid', 1994, 1996],
-    ['Ajax', 1997, 1998], ['Danimarkako Selekzioa', 1982, 1998]
-  ],
-  'Hristo Stoichkov': [
-    ['FC Barcelona', 1990, 1995], ['Parma', 1995, 1996], ['FC Barcelona', 1996, 1998],
-    ['Bulgariako Selekzioa', 1987, 1999]
-  ],
-  'Pepe Reina': [
-    ['FC Barcelona', 2000, 2002], ['Villarreal CF', 2002, 2005], ['Liverpool FC', 2005, 2013],
-    ['SSC Napoli', 2013, 2014], ['Bayern Munich', 2014, 2015], ['SSC Napoli', 2015, 2018],
-    ['AC Milan', 2018, 2020], ['Aston Villa', 2020, 2020], ['SS Lazio', 2020, 2022],
-    ['Villarreal CF', 2022, 2024], ['Espainiako Selekzioa', 2005, 2018]
-  ],
-  'Cesc Fàbregas': [
-    ['Arsenal FC', 2003, 2011], ['FC Barcelona', 2011, 2014], ['Chelsea FC', 2014, 2019],
-    ['AS Monaco', 2019, 2022], ['Espainiako Selekzioa', 2006, 2016]
-  ],
-  'David Silva': [
-    ['Valencia CF', 2004, 2010], ['Manchester City', 2010, 2020], ['Real Sociedad', 2020, 2023],
-    ['Espainiako Selekzioa', 2006, 2018]
-  ],
-  'Mikel Oyarzabal': [
-    ['Real Sociedad', 2015, 2026], ['Espainiako Selekzioa', 2016, 2026]
-  ],
-  'Mikel Merino': [
-    ['Borussia Dortmund', 2016, 2017], ['Newcastle United', 2017, 2018], ['Real Sociedad', 2018, 2024],
-    ['Arsenal FC', 2024, 2026], ['Espainiako Selekzioa', 2020, 2026]
-  ],
-  'Nico Williams': [
-    ['Athletic Club', 2021, 2026], ['Espainiako Selekzioa', 2022, 2026]
-  ],
-  'Aritz Aduriz': [
-    ['Athletic Club', 2002, 2003], ['Athletic Club', 2006, 2008], ['RCD Mallorca', 2008, 2010],
-    ['Valencia CF', 2010, 2012], ['Athletic Club', 2012, 2020], ['Espainiako Selekzioa', 2010, 2016]
-  ],
-  'Lamine Yamal': [
-    ['FC Barcelona', 2023, 2026], ['Espainiako Selekzioa', 2023, 2026]
-  ],
-  'Robert Lewandowski': [
-    ['Borussia Dortmund', 2010, 2014], ['Bayern Munich', 2014, 2022], ['FC Barcelona', 2022, 2026],
-    ['Poloniako Selekzioa', 2008, 2026]
-  ],
-  'Luka Modrić': [
-    ['Tottenham Hotspur', 2008, 2012], ['Real Madrid', 2012, 2025], ['AC Milan', 2025, 2026],
-    ['Kroaziako Selekzioa', 2006, 2026]
-  ],
-  'Karim Benzema': [
-    ['Olympique Lyonnais', 2004, 2009], ['Real Madrid', 2009, 2023], ['Frantziako Selekzioa', 2007, 2022]
-  ],
-  'Kylian Mbappé': [
-    ['AS Monaco', 2015, 2017], ['Paris Saint-Germain', 2017, 2024], ['Real Madrid', 2024, 2026],
-    ['Frantziako Selekzioa', 2017, 2026]
-  ],
-  'Erling Haaland': [
-    ['Borussia Dortmund', 2020, 2022], ['Manchester City', 2022, 2026], ['Norvegiako Selekzioa', 2019, 2026]
-  ],
-  'Kevin De Bruyne': [
-    ['Chelsea FC', 2012, 2014], ['Manchester City', 2015, 2026], ['Belgikako Selekzioa', 2010, 2026]
-  ],
-  'Antoine Griezmann': [
-    ['Real Sociedad', 2009, 2014], ['Atlético de Madrid', 2014, 2019], ['FC Barcelona', 2019, 2021],
-    ['Atlético de Madrid', 2021, 2026], ['Frantziako Selekzioa', 2014, 2024]
-  ],
-  'Ángel Di María': [
-    ['SL Benfica', 2007, 2010], ['Real Madrid', 2010, 2014], ['Manchester United', 2014, 2015],
-    ['Paris Saint-Germain', 2015, 2022], ['Juventus', 2022, 2023], ['SL Benfica', 2023, 2025],
-    ['Argentinako Selekzioa', 2008, 2024]
-  ],
-  'Neymar Jr': [
-    ['Santos FC', 2009, 2013], ['FC Barcelona', 2013, 2017], ['Paris Saint-Germain', 2017, 2023],
-    ['Al-Hilal', 2023, 2025], ['Brasilgo Selekzioa', 2010, 2026]
-  ],
-  'Casemiro': [
-    ['Real Madrid', 2013, 2014], ['FC Porto', 2014, 2015], ['Real Madrid', 2015, 2022],
-    ['Manchester United', 2022, 2026], ['Inter Miami', 2026, 2026], ['Brasilgo Selekzioa', 2011, 2026]
-  ],
-  'Rodri Hernández': [
-    ['Villarreal CF', 2015, 2018], ['Atlético de Madrid', 2018, 2019], ['Manchester City', 2019, 2026],
-    ['FC Barcelona', 2026, 2026], ['Espainiako Selekzioa', 2018, 2026]
-  ],
-  'Anthony Gordon': [
-    ['Everton FC', 2017, 2023], ['Newcastle United', 2023, 2026], ['FC Barcelona', 2026, 2026],
-    ['Ingalaterrako Selekzioa', 2024, 2026]
-  ],
-  'Gonçalo Guedes': [
-    ['SL Benfica', 2014, 2017], ['Paris Saint-Germain', 2017, 2018], ['Valencia CF', 2017, 2022],
-    ['Wolverhampton Wanderers', 2022, 2025], ['SL Benfica', 2023, 2024], ['Villarreal CF', 2024, 2024],
-    ['Real Sociedad', 2025, 2026], ['Portugalgo Selekzioa', 2015, 2026]
-  ],
-  'Jude Bellingham': [
-    ['Borussia Dortmund', 2020, 2023], ['Real Madrid', 2023, 2026], ['Ingalaterrako Selekzioa', 2020, 2026]
-  ],
-  'Vinícius Júnior': [
-    ['Flamengo', 2017, 2018], ['Real Madrid', 2018, 2026], ['Brasilgo Selekzioa', 2019, 2026]
-  ],
-  'Wayne Rooney': [
-    ['Everton FC', 2002, 2004], ['Manchester United', 2004, 2017], ['Everton FC', 2017, 2018],
-    ['Ingalaterrako Selekzioa', 2003, 2018]
-  ],
-  'Ryan Giggs': [
-    ['Manchester United', 1990, 2014]
-  ],
-  'Paul Scholes': [
-    ['Manchester United', 1993, 2013], ['Ingalaterrako Selekzioa', 1997, 2004]
-  ],
-  'Roberto Carlos': [
-    ['Inter Milan', 1995, 1996], ['Real Madrid', 1996, 2007], ['Brasilgo Selekzioa', 1992, 2006]
-  ],
-  'Cafú': [
-    ['AS Roma', 1997, 2003], ['AC Milan', 2003, 2008], ['Brasilgo Selekzioa', 1990, 2006]
-  ],
-  'Kaká': [
-    ['AC Milan', 2003, 2009], ['Real Madrid', 2009, 2013], ['AC Milan', 2013, 2014],
-    ['Brasilgo Selekzioa', 2002, 2016]
-  ],
-  'Fernando Torres': [
-    ['Atlético de Madrid', 2001, 2007], ['Liverpool FC', 2007, 2011], ['Chelsea FC', 2011, 2014],
-    ['AC Milan', 2014, 2015], ['Atlético de Madrid', 2015, 2018], ['Espainiako Selekzioa', 2003, 2014]
-  ],
-  'David Villa': [
-    ['Valencia CF', 2005, 2010], ['FC Barcelona', 2010, 2013], ['Atlético de Madrid', 2013, 2014],
-    ['Espainiako Selekzioa', 2005, 2017]
-  ],
-  'Carles Puyol': [
-    ['FC Barcelona', 1999, 2014], ['Espainiako Selekzioa', 2000, 2013]
-  ],
-  'Gerard Piqué': [
-    ['Manchester United', 2004, 2008], ['FC Barcelona', 2008, 2022], ['Espainiako Selekzioa', 2009, 2018]
-  ],
-  'Sergio Agüero': [
-    ['Atlético de Madrid', 2006, 2011], ['Manchester City', 2011, 2021], ['FC Barcelona', 2021, 2021],
-    ['Argentinako Selekzioa', 2006, 2021]
-  ],
-  'Carlos Tevez': [
-    ['Boca Juniors', 2001, 2004], ['Corinthians', 2005, 2006], ['West Ham United', 2006, 2007],
-    ['Manchester United', 2007, 2009], ['Manchester City', 2009, 2013], ['Juventus', 2013, 2015],
-    ['Boca Juniors', 2015, 2021], ['Argentinako Selekzioa', 2004, 2015]
-  ],
-  'Javier Mascherano': [
-    ['River Plate', 2003, 2005], ['West Ham United', 2006, 2007], ['Liverpool FC', 2007, 2010],
-    ['FC Barcelona', 2010, 2018], ['Argentinako Selekzioa', 2003, 2018]
-  ],
-  'Luis Figo': [
-    ['Sporting CP', 1989, 1995], ['FC Barcelona', 1995, 2000], ['Real Madrid', 2000, 2005],
-    ['Inter Milan', 2005, 2009], ['Portugalgo Selekzioa', 1991, 2006]
-  ],
-  'Fernando Hierro': [
-    ['Real Madrid', 1989, 2003], ['Espainiako Selekzioa', 1989, 2002]
-  ]
+  // === POOL MODERN (2015-2026) ===
+  'Lionel Messi': [['FC Barcelona', 2004, 2021], ['Paris Saint-Germain', 2021, 2023], ['Inter Miami', 2023, 2026], ['Argentinako Selekzioa', 2005, 2026]],
+  'Cristiano Ronaldo': [['Sporting CP', 2002, 2003], ['Manchester United', 2003, 2009], ['Real Madrid', 2009, 2018], ['Juventus', 2018, 2021], ['Manchester United', 2021, 2022], ['Al-Nassr', 2023, 2026], ['Portugalgo Selekzioa', 2003, 2026]],
+  'Kylian Mbappé': [['AS Monaco', 2015, 2017], ['Paris Saint-Germain', 2017, 2024], ['Real Madrid', 2024, 2026], ['Frantziako Selekzioa', 2017, 2026]],
+  'Erling Haaland': [['Borussia Dortmund', 2020, 2022], ['Manchester City', 2022, 2026], ['Norvegiako Selekzioa', 2019, 2026]],
+  'Lamine Yamal': [['FC Barcelona', 2023, 2026], ['Espainiako Selekzioa', 2023, 2026]],
+  'Nico Williams': [['Athletic Club', 2021, 2026], ['Espainiako Selekzioa', 2022, 2026]],
+  'Mikel Oyarzabal': [['Real Sociedad', 2015, 2026], ['Espainiako Selekzioa', 2016, 2026]],
+  'Jude Bellingham': [['Borussia Dortmund', 2020, 2023], ['Real Madrid', 2023, 2026], ['Ingalaterrako Selekzioa', 2020, 2026]],
+  'Vinícius Júnior': [['Flamengo', 2017, 2018], ['Real Madrid', 2018, 2026], ['Brasilgo Selekzioa', 2019, 2026]],
+  'Antoine Griezmann': [['Real Sociedad', 2009, 2014], ['Atlético de Madrid', 2014, 2019], ['FC Barcelona', 2019, 2021], ['Atlético de Madrid', 2021, 2026], ['Frantziako Selekzioa', 2014, 2024]],
+  'Robert Lewandowski': [['Borussia Dortmund', 2010, 2014], ['Bayern Munich', 2014, 2022], ['FC Barcelona', 2022, 2026], ['Poloniako Selekzioa', 2008, 2026]],
+  'Mohamed Salah': [['Chelsea FC', 2014, 2015], ['ACF Fiorentina', 2015, 2015], ['AS Roma', 2015, 2017], ['Liverpool FC', 2017, 2026], ['Egiptoko Selekzioa', 2011, 2026]],
+  'Kevin De Bruyne': [['Chelsea FC', 2012, 2014], ['Manchester City', 2015, 2026], ['Belgikako Selekzioa', 2010, 2026]],
+  'Luka Modrić': [['Tottenham Hotspur', 2008, 2012], ['Real Madrid', 2012, 2025], ['AC Milan', 2025, 2026], ['Kroaziako Selekzioa', 2006, 2026]],
+  'Toni Kroos': [['Bayern Munich', 2007, 2009], ['Bayer Leverkusen', 2009, 2010], ['Bayern Munich', 2010, 2014], ['Real Madrid', 2014, 2024], ['Alemaniako Selekzioa', 2010, 2024]],
+  'Karim Benzema': [['Olympique Lyonnais', 2004, 2009], ['Real Madrid', 2009, 2023], ['Al-Ittihad', 2023, 2026], ['Frantziako Selekzioa', 2007, 2022]],
+  'Neymar Jr': [['Santos FC', 2009, 2013], ['FC Barcelona', 2013, 2017], ['Paris Saint-Germain', 2017, 2023], ['Al-Hilal', 2023, 2025], ['Santos FC', 2025, 2026], ['Brasilgo Selekzioa', 2010, 2026]],
+  'Harry Kane': [['Tottenham Hotspur', 2011, 2023], ['Bayern Munich', 2023, 2026], ['Ingalaterrako Selekzioa', 2015, 2026]],
+  'Bukayo Saka': [['Arsenal FC', 2018, 2026], ['Ingalaterrako Selekzioa', 2020, 2026]],
+  'Cole Palmer': [['Manchester City', 2020, 2023], ['Chelsea FC', 2023, 2026], ['Ingalaterrako Selekzioa', 2023, 2026]],
+  'Pedri': [['FC Barcelona', 2020, 2026], ['Espainiako Selekzioa', 2021, 2026]],
+  'Gavi': [['FC Barcelona', 2021, 2026], ['Espainiako Selekzioa', 2021, 2026]],
+  'Rodri Hernández': [['Villarreal CF', 2015, 2018], ['Atlético de Madrid', 2018, 2019], ['Manchester City', 2019, 2026], ['FC Barcelona', 2026, 2026], ['Espainiako Selekzioa', 2018, 2026]],
+  'Mikel Merino': [['Borussia Dortmund', 2016, 2017], ['Newcastle United', 2017, 2018], ['Real Sociedad', 2018, 2024], ['Arsenal FC', 2024, 2026], ['Espainiako Selekzioa', 2020, 2026]],
+  'Takefusa Kubo': [['Real Mallorca', 2019, 2020], ['Villarreal CF', 2020, 2021], ['Real Sociedad', 2022, 2026], ['Japoniako Selekzioa', 2019, 2026]],
+  'Iñaki Williams': [['Athletic Club', 2014, 2026], ['Espainiako Selekzioa', 2016, 2016], ['Ghanako Selekzioa', 2022, 2026]],
+  'Unai Simón': [['Athletic Club', 2018, 2026], ['Espainiako Selekzioa', 2020, 2026]],
+  'Álex Remiro': [['Athletic Club', 2016, 2019], ['Real Sociedad', 2019, 2026], ['Espainiako Selekzioa', 2023, 2026]],
+  'Martin Ødegaard': [['Real Madrid', 2015, 2021], ['Real Sociedad', 2019, 2020], ['Arsenal FC', 2021, 2026], ['Norvegiako Selekzioa', 2014, 2026]],
+  'Zlatan Ibrahimović': [['Ajax', 2001, 2004], ['Juventus', 2004, 2006], ['Inter Milan', 2006, 2009], ['FC Barcelona', 2009, 2010], ['AC Milan', 2010, 2012], ['Paris Saint-Germain', 2012, 2016], ['Manchester United', 2016, 2018], ['LA Galaxy', 2018, 2019], ['AC Milan', 2020, 2023], ['Suediako Selekzioa', 2001, 2023]],
+  'Luis Suárez': [['Ajax', 2007, 2011], ['Liverpool FC', 2011, 2014], ['FC Barcelona', 2014, 2020], ['Atlético de Madrid', 2020, 2022], ['Inter Miami', 2024, 2026], ['Uruguaiko Selekzioa', 2007, 2024]],
+  'Sergio Ramos': [['Sevilla FC', 2004, 2005], ['Real Madrid', 2005, 2021], ['Paris Saint-Germain', 2021, 2023], ['Sevilla FC', 2023, 2024], ['Espainiako Selekzioa', 2005, 2021]],
+  'Gerard Piqué': [['Manchester United', 2004, 2008], ['Real Zaragoza', 2006, 2007], ['FC Barcelona', 2008, 2022], ['Espainiako Selekzioa', 2009, 2018]],
+  'Sergio Busquets': [['FC Barcelona', 2008, 2023], ['Inter Miami', 2023, 2026], ['Espainiako Selekzioa', 2009, 2022]],
+  'Jordi Alba': [['Valencia CF', 2009, 2012], ['FC Barcelona', 2012, 2023], ['Inter Miami', 2023, 2026], ['Espainiako Selekzioa', 2011, 2023]],
+  'Thibaut Courtois': [['Atlético de Madrid', 2011, 2014], ['Chelsea FC', 2014, 2018], ['Real Madrid', 2018, 2026], ['Belgikako Selekzioa', 2011, 2026]],
+  'Manuel Neuer': [['Schalke 04', 2006, 2011], ['Bayern Munich', 2011, 2026], ['Alemaniako Selekzioa', 2009, 2024]],
+  'Thomas Müller': [['Bayern Munich', 2008, 2025], ['Alemaniako Selekzioa', 2010, 2024]],
+  'Marco Reus': [['Borussia Mönchengladbach', 2009, 2012], ['Borussia Dortmund', 2012, 2024], ['LA Galaxy', 2024, 2026], ['Alemaniako Selekzioa', 2011, 2021]],
+  'Paulo Dybala': [['Juventus', 2015, 2022], ['AS Roma', 2022, 2026], ['Argentinako Selekzioa', 2015, 2026]],
+  'Ángel Di María': [['SL Benfica', 2007, 2010], ['Real Madrid', 2010, 2014], ['Manchester United', 2014, 2015], ['Paris Saint-Germain', 2015, 2022], ['Juventus', 2022, 2023], ['SL Benfica', 2023, 2025], ['Argentinako Selekzioa', 2008, 2024]],
+  'Lautaro Martínez': [['Inter Milan', 2018, 2026], ['Argentinako Selekzioa', 2018, 2026]],
+  'Julián Álvarez': [['River Plate', 2018, 2022], ['Manchester City', 2022, 2024], ['Atlético de Madrid', 2024, 2026], ['Argentinako Selekzioa', 2021, 2026]],
+  'Achraf Hakimi': [['Real Madrid', 2017, 2018], ['Borussia Dortmund', 2018, 2020], ['Inter Milan', 2020, 2021], ['Paris Saint-Germain', 2021, 2026], ['Marokoko Selekzioa', 2016, 2026]],
+  'Bernardo Silva': [['SL Benfica', 2013, 2014], ['AS Monaco', 2014, 2017], ['Manchester City', 2017, 2026], ['Portugalgo Selekzioa', 2015, 2026]],
+  'Bruno Fernandes': [['Udinese', 2013, 2016], ['Sampdoria', 2016, 2017], ['Sporting CP', 2017, 2020], ['Manchester United', 2020, 2026], ['Portugalgo Selekzioa', 2017, 2026]],
+  'Rafael Leão': [['Sporting CP', 2017, 2018], ['Lille OSC', 2018, 2019], ['AC Milan', 2019, 2026], ['Portugalgo Selekzioa', 2021, 2026]],
+  'Victor Osimhen': [['Lille OSC', 2019, 2020], ['SSC Napoli', 2020, 2024], ['Galatasaray', 2024, 2026], ['Nigeriako Selekzioa', 2017, 2026]],
+  'Khvicha Kvaratskhelia': [['SSC Napoli', 2022, 2025], ['Paris Saint-Germain', 2025, 2026], ['Georgiako Selekzioa', 2019, 2026]],
+  'Florian Wirtz': [['Bayer Leverkusen', 2020, 2026], ['Alemaniako Selekzioa', 2021, 2026]],
+  'Jamal Musiala': [['Bayern Munich', 2020, 2026], ['Alemaniako Selekzioa', 2021, 2026]],
+  'Dani Carvajal': [['Bayer Leverkusen', 2012, 2013], ['Real Madrid', 2013, 2026], ['Espainiako Selekzioa', 2014, 2026]],
+  'Kai Havertz': [['Bayer Leverkusen', 2016, 2020], ['Chelsea FC', 2020, 2023], ['Arsenal FC', 2023, 2026], ['Alemaniako Selekzioa', 2018, 2026]],
+  'Mesut Özil': [['Schalke 04', 2006, 2008], ['Werder Bremen', 2008, 2010], ['Real Madrid', 2010, 2013], ['Arsenal FC', 2013, 2021], ['Fenerbahçe', 2021, 2022], ['Alemaniako Selekzioa', 2009, 2018]],
+  'Casemiro': [['Real Madrid', 2013, 2014], ['FC Porto', 2014, 2015], ['Real Madrid', 2015, 2022], ['Manchester United', 2022, 2026], ['Inter Miami', 2026, 2026], ['Brasilgo Selekzioa', 2011, 2026]],
+  'Anthony Gordon': [['Everton FC', 2017, 2023], ['Newcastle United', 2023, 2026], ['FC Barcelona', 2026, 2026], ['Ingalaterrako Selekzioa', 2024, 2026]],
+  'Gonçalo Guedes': [['SL Benfica', 2014, 2017], ['Paris Saint-Germain', 2017, 2018], ['Valencia CF', 2017, 2022], ['Wolverhampton Wanderers', 2022, 2025], ['SL Benfica', 2023, 2024], ['Villarreal CF', 2024, 2024], ['Real Sociedad', 2025, 2026], ['Portugalgo Selekzioa', 2015, 2026]],
+
+  // === POOL CLASSIC 2000S ===
+  'Andrés Iniesta': [['FC Barcelona', 2002, 2018], ['Espainiako Selekzioa', 2006, 2018]],
+  'Xavi Hernández': [['FC Barcelona', 1998, 2015], ['Espainiako Selekzioa', 2000, 2014]],
+  'Xabi Alonso': [['Real Sociedad', 1999, 2004], ['Liverpool FC', 2004, 2009], ['Real Madrid', 2009, 2014], ['Bayern Munich', 2014, 2017], ['Espainiako Selekzioa', 2003, 2014]],
+  'Iker Casillas': [['Real Madrid', 1999, 2015], ['FC Porto', 2015, 2020], ['Espainiako Selekzioa', 2000, 2016]],
+  'Carles Puyol': [['FC Barcelona', 1999, 2014], ['Espainiako Selekzioa', 2000, 2013]],
+  'David Villa': [['Real Zaragoza', 2003, 2005], ['Valencia CF', 2005, 2010], ['FC Barcelona', 2010, 2013], ['Atlético de Madrid', 2013, 2014], ['New York City FC', 2014, 2018], ['Espainiako Selekzioa', 2005, 2017]],
+  'Fernando Torres': [['Atlético de Madrid', 2001, 2007], ['Liverpool FC', 2007, 2011], ['Chelsea FC', 2011, 2014], ['AC Milan', 2014, 2015], ['Atlético de Madrid', 2015, 2018], ['Espainiako Selekzioa', 2003, 2014]],
+  'Aritz Aduriz': [['Athletic Club', 2002, 2003], ['Athletic Club', 2006, 2008], ['RCD Mallorca', 2008, 2010], ['Valencia CF', 2010, 2012], ['Athletic Club', 2012, 2020], ['Espainiako Selekzioa', 2010, 2016]],
+  'Raúl González': [['Real Madrid', 1994, 2010], ['Schalke 04', 2010, 2012], ['Espainiako Selekzioa', 1996, 2006]],
+  'Ronaldinho': [['Grêmio', 1998, 2001], ['Paris Saint-Germain', 2001, 2003], ['FC Barcelona', 2003, 2008], ['AC Milan', 2008, 2011], ['Flamengo', 2011, 2012], ['Brasilgo Selekzioa', 1999, 2013]],
+  'Ronaldo Nazário': [['Cruzeiro', 1993, 1994], ['PSV Eindhoven', 1994, 1996], ['FC Barcelona', 1996, 1997], ['Inter Milan', 1997, 2002], ['Real Madrid', 2002, 2007], ['AC Milan', 2007, 2008], ['Corinthians', 2009, 2011], ['Brasilgo Selekzioa', 1994, 2006]],
+  'Zinedine Zidane': [['Girondins de Bordeaux', 1992, 1996], ['Juventus', 1996, 2001], ['Real Madrid', 2001, 2006], ['Frantziako Selekzioa', 1994, 2006]],
+  'Thierry Henry': [['AS Monaco', 1994, 1999], ['Juventus', 1999, 1999], ['Arsenal FC', 1999, 2007], ['FC Barcelona', 2007, 2010], ['Arsenal FC', 2012, 2012], ['Frantziako Selekzioa', 1997, 2010]],
+  'David Beckham': [['Manchester United', 1992, 2003], ['Real Madrid', 2003, 2007], ['LA Galaxy', 2007, 2012], ['AC Milan', 2009, 2010], ['Paris Saint-Germain', 2013, 2013], ['Ingalaterrako Selekzioa', 1996, 2009]],
+  'Wayne Rooney': [['Everton FC', 2002, 2004], ['Manchester United', 2004, 2017], ['Everton FC', 2017, 2018], ['Ingalaterrako Selekzioa', 2003, 2018]],
+  'Steven Gerrard': [['Liverpool FC', 1998, 2015], ['LA Galaxy', 2015, 2016], ['Ingalaterrako Selekzioa', 2000, 2014]],
+  'Frank Lampard': [['West Ham United', 1995, 2001], ['Chelsea FC', 2001, 2014], ['Manchester City', 2014, 2015], ['New York City FC', 2015, 2016], ['Ingalaterrako Selekzioa', 1999, 2014]],
+  'Didier Drogba': [['Olympique de Marseille', 2003, 2004], ['Chelsea FC', 2004, 2012], ['Galatasaray', 2013, 2014], ['Chelsea FC', 2014, 2015], ['Boli Kostako Selekzioa', 2002, 2014]],
+  'Samuel Eto\'o': [['Real Madrid', 1998, 2000], ['RCD Mallorca', 2000, 2004], ['FC Barcelona', 2004, 2009], ['Inter Milan', 2009, 2011], ['Chelsea FC', 2013, 2014], ['Everton FC', 2014, 2015], ['Sampdoria', 2015, 2015], ['Kamerungo Selekzioa', 1997, 2014]],
+  'Kaká': [['São Paulo FC', 2001, 2003], ['AC Milan', 2003, 2009], ['Real Madrid', 2009, 2013], ['AC Milan', 2013, 2014], ['Brasilgo Selekzioa', 2002, 2016]],
+  'Andrea Pirlo': [['Brescia', 1995, 1998], ['Inter Milan', 1998, 2001], ['Brescia', 2001, 2001], ['AC Milan', 2001, 2011], ['Juventus', 2011, 2015], ['New York City FC', 2015, 2017], ['Italiako Selekzioa', 2002, 2015]],
+  'Gianluigi Buffon': [['Parma', 1995, 2001], ['Juventus', 2001, 2018], ['Paris Saint-Germain', 2018, 2019], ['Juventus', 2019, 2021], ['Parma', 2021, 2023], ['Italiako Selekzioa', 1997, 2018]],
+  'Francesco Totti': [['AS Roma', 1993, 2017], ['Italiako Selekzioa', 1998, 2006]],
+  'Alessandro Del Piero': [['Juventus', 1993, 2012], ['Italiako Selekzioa', 1995, 2008]],
+  'Paolo Maldini': [['AC Milan', 1985, 2009], ['Italiako Selekzioa', 1988, 2002]],
+  'Filippo Inzaghi': [['Parma', 1995, 1996], ['Juventus', 1997, 2001], ['AC Milan', 2001, 2012], ['Italiako Selekzioa', 1997, 2007]],
+  'Andriy Shevchenko': [['AC Milan', 1999, 2006], ['Chelsea FC', 2006, 2009], ['AC Milan', 2008, 2009], ['Ukrainako Selekzioa', 1995, 2012]],
+  'Arjen Robben': [['PSV Eindhoven', 2002, 2004], ['Chelsea FC', 2004, 2007], ['Real Madrid', 2007, 2009], ['Bayern Munich', 2009, 2019], ['Herbehereetako Selekzioa', 2003, 2017]],
+  'Franck Ribéry': [['Olympique de Marseille', 2005, 2007], ['Bayern Munich', 2007, 2019], ['ACF Fiorentina', 2019, 2021], ['Frantziako Selekzioa', 2006, 2014]],
+  'Bastian Schweinsteiger': [['Bayern Munich', 2002, 2015], ['Manchester United', 2015, 2017], ['Alemaniako Selekzioa', 2004, 2016]],
+  'Philipp Lahm': [['VfB Stuttgart', 2003, 2005], ['Bayern Munich', 2002, 2017], ['Alemaniako Selekzioa', 2004, 2014]],
+  'Miroslav Klose': [['1. FC Kaiserslautern', 1999, 2004], ['Werder Bremen', 2004, 2007], ['Bayern Munich', 2007, 2011], ['SS Lazio', 2011, 2016], ['Alemaniako Selekzioa', 2001, 2014]],
+  'Patrick Vieira': [['AC Milan', 1995, 1996], ['Arsenal FC', 1996, 2005], ['Juventus', 2005, 2006], ['Inter Milan', 2006, 2010], ['Manchester City', 2010, 2011], ['Frantziako Selekzioa', 1997, 2009]],
+  'Dennis Bergkamp': [['Ajax', 1986, 1993], ['Inter Milan', 1993, 1995], ['Arsenal FC', 1995, 2006], ['Herbehereetako Selekzioa', 1990, 2000]],
+  'Ruud van Nistelrooy': [['PSV Eindhoven', 1998, 2001], ['Manchester United', 2001, 2006], ['Real Madrid', 2006, 2010], ['Málaga CF', 2011, 2012], ['Herbehereetako Selekzioa', 1998, 2011]],
+  'Robin van Persie': [['Feyenoord', 2001, 2004], ['Arsenal FC', 2004, 2012], ['Manchester United', 2012, 2015], ['Fenerbahçe', 2015, 2018], ['Feyenoord', 2018, 2019], ['Herbehereetako Selekzioa', 2005, 2017]],
+  'Wesley Sneijder': [['Ajax', 2002, 2007], ['Real Madrid', 2007, 2009], ['Inter Milan', 2009, 2013], ['Galatasaray', 2013, 2017], ['Herbehereetako Selekzioa', 2003, 2018]],
+  'Luis Figo': [['Sporting CP', 1989, 1995], ['FC Barcelona', 1995, 2000], ['Real Madrid', 2000, 2005], ['Inter Milan', 2005, 2009], ['Portugalgo Selekzioa', 1991, 2006]],
+  'Deco': [['FC Porto', 1999, 2004], ['FC Barcelona', 2004, 2008], ['Chelsea FC', 2008, 2010], ['Fluminense', 2010, 2013], ['Portugalgo Selekzioa', 2003, 2010]],
+  'Ricardo Carvalho': [['FC Porto', 1997, 2004], ['Chelsea FC', 2004, 2010], ['Real Madrid', 2010, 2013], ['AS Monaco', 2013, 2016], ['Portugalgo Selekzioa', 2003, 2016]],
+  'Roberto Carlos': [['Palmeiras', 1993, 1995], ['Inter Milan', 1995, 1996], ['Real Madrid', 1996, 2007], ['Fenerbahçe', 2007, 2009], ['Corinthians', 2010, 2011], ['Brasilgo Selekzioa', 1992, 2006]],
+  'Cafú': [['São Paulo FC', 1989, 1995], ['Real Zaragoza', 1995, 1995], ['Palmeiras', 1995, 1997], ['AS Roma', 1997, 2003], ['AC Milan', 2003, 2008], ['Brasilgo Selekzioa', 1990, 2006]],
+  'Rivaldo': [['Palmeiras', 1994, 1996], ['Deportivo de La Coruña', 1996, 1997], ['FC Barcelona', 1997, 2002], ['AC Milan', 2002, 2004], ['Brasilgo Selekzioa', 1993, 2003]],
+  'Adriano Imperador': [['Flamengo', 2000, 2001], ['Inter Milan', 2001, 2002], ['ACF Fiorentina', 2002, 2002], ['Parma', 2002, 2004], ['Inter Milan', 2004, 2009], ['AS Roma', 2010, 2011], ['Brasilgo Selekzioa', 2000, 2010]],
+  'Carlos Tevez': [['Boca Juniors', 2001, 2004], ['Corinthians', 2005, 2006], ['West Ham United', 2006, 2007], ['Manchester United', 2007, 2009], ['Manchester City', 2009, 2013], ['Juventus', 2013, 2015], ['Boca Juniors', 2015, 2021], ['Argentinako Selekzioa', 2004, 2015]],
+  'Sergio Agüero': [['Atlético de Madrid', 2006, 2011], ['Manchester City', 2011, 2021], ['FC Barcelona', 2021, 2021], ['Argentinako Selekzioa', 2006, 2021]],
+  'Javier Mascherano': [['River Plate', 2003, 2005], ['Corinthians', 2005, 2006], ['West Ham United', 2006, 2007], ['Liverpool FC', 2007, 2010], ['FC Barcelona', 2010, 2018], ['Argentinako Selekzioa', 2003, 2018]],
+  'Juan Román Riquelme': [['Boca Juniors', 1996, 2002], ['FC Barcelona', 2002, 2003], ['Villarreal CF', 2003, 2007], ['Boca Juniors', 2007, 2014], ['Argentinako Selekzioa', 1997, 2008]],
+  'Diego Forlán': [['Manchester United', 2002, 2004], ['Villarreal CF', 2004, 2007], ['Atlético de Madrid', 2007, 2011], ['Inter Milan', 2011, 2012], ['Uruguaiko Selekzioa', 2002, 2014]],
+  'Cesc Fàbregas': [['Arsenal FC', 2003, 2011], ['FC Barcelona', 2011, 2014], ['Chelsea FC', 2014, 2019], ['AS Monaco', 2019, 2022], ['Espainiako Selekzioa', 2006, 2016]],
+  'David Silva': [['Celta de Vigo', 2005, 2006], ['Valencia CF', 2006, 2010], ['Manchester City', 2010, 2020], ['Real Sociedad', 2020, 2023], ['Espainiako Selekzioa', 2006, 2018]],
+  'Joseba Etxeberria': [['Real Sociedad', 1994, 1995], ['Athletic Club', 1995, 2010], ['Espainiako Selekzioa', 1997, 2004]],
+  'Julen Guerrero': [['Athletic Club', 1992, 2006], ['Espainiako Selekzioa', 1993, 2000]],
+  'Xabi Prieto': [['Real Sociedad', 2003, 2018]],
+  'Nihat Kahveci': [['Beşiktaş', 1997, 2002], ['Real Sociedad', 2002, 2006], ['Villarreal CF', 2006, 2009], ['Beşiktaş', 2009, 2011], ['Turkiako Selekzioa', 2000, 2010]],
+  'Darko Kovačević': [['Real Sociedad', 1996, 1999], ['Juventus', 1999, 2001], ['SS Lazio', 2001, 2001], ['Real Sociedad', 2002, 2007], ['Serbia/Jugoslaviako Selekzioa', 1994, 2004]],
+  'Pepe Reina': [['FC Barcelona', 2000, 2002], ['Villarreal CF', 2002, 2005], ['Liverpool FC', 2005, 2013], ['SSC Napoli', 2013, 2014], ['Bayern Munich', 2014, 2015], ['SSC Napoli', 2015, 2018], ['AC Milan', 2018, 2020], ['Aston Villa', 2020, 2020], ['SS Lazio', 2020, 2022], ['Villarreal CF', 2022, 2024], ['Espainiako Selekzioa', 2005, 2018]],
+
+  // === POOL LEGENDS 80/90 ===
+  'Diego Maradona': [['Boca Juniors', 1981, 1982], ['FC Barcelona', 1982, 1984], ['SSC Napoli', 1984, 1991], ['Sevilla FC', 1992, 1993], ['Boca Juniors', 1995, 1997], ['Argentinako Selekzioa', 1977, 1994]],
+  'Romário': [['Vasco da Gama', 1985, 1988], ['PSV Eindhoven', 1988, 1993], ['FC Barcelona', 1993, 1995], ['Flamengo', 1995, 1999], ['Valencia CF', 1996, 1997], ['Vasco da Gama', 2000, 2002], ['Brasilgo Selekzioa', 1987, 2005]],
+  'Gabriel Batistuta': [['River Plate', 1989, 1990], ['Boca Juniors', 1990, 1991], ['ACF Fiorentina', 1991, 2000], ['AS Roma', 2000, 2003], ['Inter Milan', 2003, 2003], ['Argentinako Selekzioa', 1991, 2002]],
+  'Roberto Baggio': [['ACF Fiorentina', 1985, 1990], ['Juventus', 1990, 1995], ['AC Milan', 1995, 1997], ['Inter Milan', 1998, 2000], ['Brescia', 2000, 2004], ['Italiako Selekzioa', 1988, 2004]],
+  'Marco van Basten': [['Ajax', 1981, 1987], ['AC Milan', 1987, 1995], ['Herbehereetako Selekzioa', 1983, 1992]],
+  'Ruud Gullit': [['Feyenoord', 1982, 1985], ['PSV Eindhoven', 1985, 1987], ['AC Milan', 1987, 1994], ['Sampdoria', 1993, 1995], ['Chelsea FC', 1995, 1998], ['Herbehereetako Selekzioa', 1981, 1994]],
+  'Frank Rijkaard': [['Ajax', 1980, 1987], ['Real Zaragoza', 1987, 1988], ['AC Milan', 1988, 1993], ['Ajax', 1993, 1995], ['Herbehereetako Selekzioa', 1981, 1994]],
+  'Ronald Koeman': [['Ajax', 1983, 1986], ['PSV Eindhoven', 1986, 1989], ['FC Barcelona', 1989, 1995], ['Feyenoord', 1995, 1997], ['Herbehereetako Selekzioa', 1983, 1994]],
+  'Michael Laudrup': [['SS Lazio', 1983, 1985], ['Juventus', 1985, 1989], ['FC Barcelona', 1989, 1994], ['Real Madrid', 1994, 1996], ['Ajax', 1997, 1998], ['Danimarkako Selekzioa', 1982, 1998]],
+  'Hristo Stoichkov': [['FC Barcelona', 1990, 1995], ['Parma', 1995, 1996], ['FC Barcelona', 1996, 1998], ['Bulgariako Selekzioa', 1987, 1999]],
+  'Gheorghe Hagi': [['Real Madrid', 1990, 1992], ['Brescia', 1992, 1994], ['FC Barcelona', 1994, 1996], ['Galatasaray', 1996, 2001], ['Errumaniako Selekzioa', 1983, 2000]],
+  'Lothar Matthäus': [['Borussia Mönchengladbach', 1979, 1984], ['Bayern Munich', 1984, 1988], ['Inter Milan', 1988, 1992], ['Bayern Munich', 1992, 2000], ['Alemaniako Selekzioa', 1980, 2000]],
+  'Jürgen Klinsmann': [['VfB Stuttgart', 1984, 1989], ['Inter Milan', 1989, 1992], ['AS Monaco', 1992, 1994], ['Tottenham Hotspur', 1994, 1995], ['Bayern Munich', 1995, 1997], ['Sampdoria', 1997, 1998], ['Tottenham Hotspur', 1997, 1998], ['Alemaniako Selekzioa', 1987, 1998]],
+  'Franco Baresi': [['AC Milan', 1977, 1997], ['Italiako Selekzioa', 1982, 1994]],
+  'Javier Zanetti': [['Inter Milan', 1995, 2014], ['Argentinako Selekzioa', 1994, 2011]],
+  'Clarence Seedorf': [['Ajax', 1992, 1995], ['Sampdoria', 1995, 1996], ['Real Madrid', 1996, 1999], ['Inter Milan', 2000, 2002], ['AC Milan', 2002, 2012], ['Herbehereetako Selekzioa', 1994, 2008]],
+  'Edgar Davids': [['Ajax', 1991, 1996], ['AC Milan', 1996, 1997], ['Juventus', 1997, 2004], ['FC Barcelona', 2004, 2004], ['Inter Milan', 2004, 2005], ['Tottenham Hotspur', 2005, 2007], ['Ajax', 2007, 2008], ['Herbehereetako Selekzioa', 1994, 2005]],
+  'Patrick Kluivert': [['Ajax', 1994, 1997], ['AC Milan', 1997, 1998], ['FC Barcelona', 1998, 2004], ['Newcastle United', 2004, 2005], ['Valencia CF', 2005, 2006], ['PSV Eindhoven', 2006, 2007], ['Lille OSC', 2007, 2008], ['Herbehereetako Selekzioa', 1994, 2004]],
+  'Marcel Desailly': [['Olympique de Marseille', 1992, 1993], ['AC Milan', 1993, 1998], ['Chelsea FC', 1998, 2004], ['Frantziako Selekzioa', 1993, 2004]],
+  'Laurent Blanc': [['SSC Napoli', 1991, 1992], ['FC Barcelona', 1996, 1997], ['Olympique de Marseille', 1997, 1999], ['Inter Milan', 1999, 2001], ['Manchester United', 2001, 2003], ['Frantziako Selekzioa', 1989, 2000]],
+  'Fabien Barthez': [['Olympique de Marseille', 1992, 1995], ['AS Monaco', 1995, 2000], ['Manchester United', 2000, 2004], ['Olympique de Marseille', 2004, 2006], ['Frantziako Selekzioa', 1994, 2006]],
+  'Eric Cantona': [['Olympique de Marseille', 1988, 1991], ['Manchester United', 1992, 1997], ['Frantziako Selekzioa', 1987, 1995]],
+  'Ryan Giggs': [['Manchester United', 1990, 2014]],
+  'Paul Scholes': [['Manchester United', 1993, 2013], ['Ingalaterrako Selekzioa', 1997, 2004]],
+  'Alan Shearer': [['Southampton FC', 1988, 1992], ['Blackburn Rovers', 1992, 1996], ['Newcastle United', 1996, 2006], ['Ingalaterrako Selekzioa', 1992, 2000]],
+  'Davor Šuker': [['Sevilla FC', 1991, 1996], ['Real Madrid', 1996, 1999], ['Arsenal FC', 1999, 2000], ['West Ham United', 2000, 2001], ['Kroaziako Selekzioa', 1990, 2002]],
+  'Predrag Mijatović': [['Valencia CF', 1993, 1996], ['Real Madrid', 1996, 1999], ['ACF Fiorentina', 1999, 2002], ['Serbia/Jugoslaviako Selekzioa', 1989, 2003]],
+  'Fernando Hierro': [['Real Madrid', 1989, 2003], ['Espainiako Selekzioa', 1989, 2002]],
+  'Pep Guardiola': [['FC Barcelona', 1990, 2001], ['Brescia', 2001, 2003], ['AS Roma', 2002, 2003], ['Espainiako Selekzioa', 1992, 2001]],
+  'Luis Enrique': [['Real Madrid', 1991, 1996], ['FC Barcelona', 1996, 2004], ['Espainiako Selekzioa', 1991, 2002]],
+  'Andoni Zubizarreta': [['Athletic Club', 1981, 1986], ['FC Barcelona', 1986, 1994], ['Valencia CF', 1994, 1998], ['Espainiako Selekzioa', 1985, 1998]],
+  'Txiki Begiristain': [['Real Sociedad', 1982, 1988], ['FC Barcelona', 1988, 1995], ['Deportivo de La Coruña', 1995, 1997], ['Espainiako Selekzioa', 1988, 1994]],
+  'José Mari Bakero': [['Real Sociedad', 1980, 1988], ['FC Barcelona', 1988, 1996], ['Espainiako Selekzioa', 1987, 1994]],
+  'Julio Salinas': [['Athletic Club', 1982, 1986], ['Atlético de Madrid', 1986, 1988], ['FC Barcelona', 1988, 1994], ['Deportivo de La Coruña', 1994, 1995], ['Alavés', 1998, 2000], ['Espainiako Selekzioa', 1986, 1996]],
+  'Bebeto': [['Flamengo', 1983, 1989], ['Vasco da Gama', 1989, 1992], ['Deportivo de La Coruña', 1992, 1996], ['Sevilla FC', 1996, 1996], ['Brasilgo Selekzioa', 1985, 1998]],
+  'Dunga': [['Vasco da Gama', 1987, 1987], ['ACF Fiorentina', 1988, 1992], ['VfB Stuttgart', 1993, 1995], ['Brasilgo Selekzioa', 1987, 1998]],
+  'Pelé': [['Santos FC', 1956, 1974], ['New York Cosmos', 1975, 1977], ['Brasilgo Selekzioa', 1957, 1971]],
+  'Johan Cruyff': [['Ajax', 1964, 1973], ['FC Barcelona', 1973, 1978], ['Feyenoord', 1983, 1984], ['Herbehereetako Selekzioa', 1966, 1977]],
+  'Franz Beckenbauer': [['Bayern Munich', 1964, 1977], ['New York Cosmos', 1977, 1980], ['Hamburger SV', 1980, 1982], ['Alemaniako Selekzioa', 1965, 1977]],
+  'Michel Platini': [['AS Nancy', 1972, 1979], ['AS Saint-Étienne', 1979, 1982], ['Juventus', 1982, 1987], ['Frantziako Selekzioa', 1976, 1987]],
+  'José Ángel Iribar': [['Athletic Club', 1962, 1980], ['Espainiako Selekzioa', 1964, 1976]],
+  'Luis Arconada': [['Real Sociedad', 1974, 1989], ['Espainiako Selekzioa', 1977, 1985]],
+  'Emilio Butragueño': [['Real Madrid', 1984, 1995], ['Espainiako Selekzioa', 1984, 1992]],
+  'Hugo Sánchez': [['Atlético de Madrid', 1981, 1985], ['Real Madrid', 1985, 1992], ['Rayo Vallecano', 1993, 1994]],
+  'Mario Kempes': [['River Plate', 1981, 1982], ['Valencia CF', 1976, 1981], ['Valencia CF', 1982, 1984], ['Argentinako Selekzioa', 1973, 1982]],
+  'Zico': [['Flamengo', 1971, 1983], ['Udinese', 1983, 1985], ['Flamengo', 1985, 1989], ['Brasilgo Selekzioa', 1976, 1986]],
+  'Sócrates': [['Corinthians', 1978, 1984], ['ACF Fiorentina', 1984, 1985], ['Flamengo', 1986, 1987], ['Brasilgo Selekzioa', 1979, 1986]],
+  'Gareth Bale': [['Southampton FC', 2006, 2007], ['Tottenham Hotspur', 2007, 2013], ['Real Madrid', 2013, 2022], ['Tottenham Hotspur', 2020, 2021], ['LAFC', 2022, 2022]],
+  'Eden Hazard': [['Lille OSC', 2007, 2012], ['Chelsea FC', 2012, 2019], ['Real Madrid', 2019, 2023], ['Belgikako Selekzioa', 2008, 2022]],
+  'Marcelo': [['Fluminense', 2005, 2006], ['Real Madrid', 2007, 2022], ['Fluminense', 2023, 2024], ['Brasilgo Selekzioa', 2006, 2018]],
+  'Dani Alves': [['Sevilla FC', 2002, 2008], ['FC Barcelona', 2008, 2016], ['Juventus', 2016, 2017], ['Paris Saint-Germain', 2017, 2019], ['São Paulo FC', 2019, 2021], ['FC Barcelona', 2021, 2022], ['Brasilgo Selekzioa', 2006, 2022]],
+  'Keylor Navas': [['Levante UD', 2011, 2014], ['Real Madrid', 2014, 2019], ['Paris Saint-Germain', 2019, 2024], ['Nottingham Forest', 2023, 2023]],
+  'Ivan Rakitić': [['Schalke 04', 2007, 2011], ['Sevilla FC', 2011, 2014], ['FC Barcelona', 2014, 2020], ['Sevilla FC', 2020, 2024], ['Kroaziako Selekzioa', 2007, 2019]],
+  'Mario Mandžukić': [['Bayern Munich', 2012, 2014], ['Atlético de Madrid', 2014, 2015], ['Juventus', 2015, 2019], ['AC Milan', 2021, 2021], ['Kroaziako Selekzioa', 2007, 2018]],
+  'Giorgio Chiellini': [['ACF Fiorentina', 2004, 2005], ['Juventus', 2005, 2022], ['LAFC', 2022, 2023], ['Italiako Selekzioa', 2004, 2022]],
+  'Leonardo Bonucci': [['Inter Milan', 2005, 2007], ['Juventus', 2010, 2017], ['AC Milan', 2017, 2018], ['Juventus', 2018, 2023], ['Italiako Selekzioa', 2010, 2023]],
+  'Marco Verratti': [['Paris Saint-Germain', 2012, 2023], ['Italiako Selekzioa', 2012, 2023]],
+  'Pavel Nedvěd': [['SS Lazio', 1996, 2001], ['Juventus', 2001, 2009]],
+  'Hernán Crespo': [['River Plate', 1993, 1996], ['Parma', 1996, 2000], ['SS Lazio', 2000, 2002], ['Inter Milan', 2002, 2003], ['Chelsea FC', 2003, 2008], ['AC Milan', 2004, 2005], ['Inter Milan', 2006, 2009], ['Parma', 2010, 2012], ['Argentinako Selekzioa', 1995, 2007]],
+  'Juan Sebastián Verón': [['Boca Juniors', 1996, 1996], ['Sampdoria', 1996, 1998], ['Parma', 1998, 1999], ['SS Lazio', 1999, 2001], ['Manchester United', 2001, 2003], ['Chelsea FC', 2003, 2007], ['Inter Milan', 2004, 2006], ['Argentinako Selekzioa', 1996, 2010]],
+  'Roy Keane': [['Nottingham Forest', 1990, 1993], ['Manchester United', 1993, 2005], ['Celtic FC', 2005, 2006]],
+  'Michael Owen': [['Liverpool FC', 1996, 2004], ['Real Madrid', 2004, 2005], ['Newcastle United', 2005, 2009], ['Manchester United', 2009, 2012], ['Ingalaterrako Selekzioa', 1998, 2008]],
+  'Sol Campbell': [['Tottenham Hotspur', 1992, 2001], ['Arsenal FC', 2001, 2006], ['Newcastle United', 2010, 2011], ['Ingalaterrako Selekzioa', 1996, 2007]],
+  'Claude Makélélé': [['Celta de Vigo', 1998, 2000], ['Real Madrid', 2000, 2003], ['Chelsea FC', 2003, 2008], ['Paris Saint-Germain', 2008, 2011], ['Frantziako Selekzioa', 1995, 2008]]
 };
 
 const wikiCache = new Map();
 const parsedStintsCache = new Map();
 let cachedGroqModels = null;
 
+function stripAccents(str) {
+  return String(str)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function findPlayerInVerifiedDb(queryName) {
+  const qNorm = stripAccents(queryName);
+  if (!qNorm) return null;
+  for (const key of Object.keys(VERIFIED_PLAYERS_DB)) {
+    const kNorm = stripAccents(key);
+    if (kNorm === qNorm) return key;
+  }
+  for (const key of Object.keys(VERIFIED_PLAYERS_DB)) {
+    const kNorm = stripAccents(key);
+    if (kNorm.includes(qNorm) || qNorm.includes(kNorm)) return key;
+  }
+  return null;
+}
+
 function parseYearsRange(rawYears) {
   if (!rawYears) return null;
-  const cleaned = rawYears.replace(/&ndash;|&#8211;|—|–/g, '-');
+  const cleaned = rawYears
+    .replace(/&ndash;|&#8211;|—|–/g, '-')
+    .replace(/\{\{0\}\}/g, '')
+    .replace(/&nbsp;/g, ' ');
   const m = cleaned.match(/(\d{4})\s*-\s*(\d{4})?/);
   if (!m) {
     const single = cleaned.match(/(\d{4})/);
@@ -435,54 +387,80 @@ function parseYearsRange(rawYears) {
   return [start, end];
 }
 
-function extractStintsFromWikitext(wikitext) {
-  if (!wikitext) return [];
-  const fields = {};
-  const lines = wikitext.split('\n');
-
-  for (const rawLine of lines) {
-    const match = rawLine.match(/^\s*\|\s*([a-zA-Z0-9_]+)\s*=\s*(.+)$/);
-    if (!match) continue;
-    const key = match[1].toLowerCase().trim();
-    const val = match[2]
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
-      .replace(/<ref[^/>]*\/>/gi, '')
-      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
-      .replace(/\{\{0\}\}/g, '')
-      .replace(/\{\{[^}]*\}\}/g, '')
-      .trim();
-
-    if (val) fields[key] = val;
-  }
-
+function extractStintsFromWikitext(wikitext, extractText = '') {
   const stints = [];
+  if (wikitext) {
+    const fields = {};
+    const lines = wikitext.split('\n');
 
-  for (let i = 1; i <= 20; i++) {
-    const rawClub = fields[`clubs${i}`] || fields[`club${i}`];
-    const rawYrs = fields[`years${i}`] || fields[`year${i}`];
-    const team = normalizeTeamName(rawClub);
-    const range = parseYearsRange(rawYrs);
-    if (team && range) {
-      stints.push([team, range[0], range[1]]);
+    for (const rawLine of lines) {
+      const match = rawLine.match(/^\s*\|\s*([a-zA-Z0-9_áéíóúñ]+)\s*=\s*(.+)$/);
+      if (!match) continue;
+      const key = match[1].toLowerCase().trim();
+      const val = match[2]
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+        .replace(/<ref[^/>]*\/>/gi, '')
+        .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+        .replace(/\{\{0\}\}/g, '')
+        .replace(/\{\{[^}]*\}\}/g, '')
+        .trim();
+
+      if (val) fields[key] = val;
+    }
+
+    for (let i = 1; i <= 20; i++) {
+      const rawClub = fields[`clubs${i}`] || fields[`club${i}`];
+      const rawYrs = fields[`years${i}`] || fields[`year${i}`];
+      const team = normalizeTeamName(rawClub);
+      const range = parseYearsRange(rawYrs);
+      if (team && range) {
+        stints.push([team, range[0], range[1]]);
+      }
+    }
+
+    if (fields.currentclub || fields.club) {
+      const curTeam = normalizeTeamName(fields.currentclub || fields.club);
+      if (curTeam && !stints.some((s) => s[0] === curTeam && s[2] >= 2025)) {
+        stints.push([curTeam, 2025, 2026]);
+      }
+    }
+
+    for (let i = 1; i <= 12; i++) {
+      const rawNat = fields[`nationalteam${i}`];
+      const rawNyrs = fields[`nationalyears${i}`];
+      if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic/i.test(rawNat)) {
+        const natTeam = normalizeTeamName(rawNat);
+        const range = parseYearsRange(rawNyrs) || [2015, 2026];
+        if (natTeam && range) {
+          stints.push([natTeam, range[0], range[1]]);
+        }
+      }
+    }
+
+    // Wikipedia ES: "| selección = Alemania"
+    if (fields['selección'] || fields['seleccion']) {
+      const natEs = normalizeTeamName(fields['selección'] || fields['seleccion']);
+      if (natEs && !stints.some((s) => s[0] === natEs)) {
+        stints.push([natEs, 2015, 2026]);
+      }
     }
   }
 
-  if (fields.currentclub) {
-    const curTeam = normalizeTeamName(fields.currentclub);
-    if (curTeam && !stints.some((s) => s[0] === curTeam && s[2] >= 2025)) {
-      stints.push([curTeam, 2025, 2026]);
+  // Testu laburpenetik selekzio nazionala detektatu ("and the Germany national team", "internacional con la selección de...")
+  if (extractText) {
+    const natMatchEn = extractText.match(/the\s+([A-Z][a-z]+)\s+national\s+(?:football\s+)?team/);
+    if (natMatchEn) {
+      const natTeam = normalizeTeamName(natMatchEn[1]);
+      if (natTeam && !stints.some((s) => s[0] === natTeam)) {
+        stints.push([natTeam, 2016, 2026]);
+      }
     }
-  }
-
-  for (let i = 1; i <= 10; i++) {
-    const rawNat = fields[`nationalteam${i}`];
-    const rawNyrs = fields[`nationalyears${i}`];
-    if (rawNat && !/U\d+|Sub-\d+|Youth|Olympic/i.test(rawNat)) {
-      const natTeam = normalizeTeamName(rawNat);
-      const range = parseYearsRange(rawNyrs);
-      if (natTeam && range) {
-        stints.push([natTeam, range[0], range[1]]);
+    const natMatchEs = extractText.match(/selecci[oó]n\s+(?:de\s+f[uú]tbol\s+de\s+|nacional\s+de\s+)([A-ZÁÉÍÓÚ][a-záéíóúñ]+)/i);
+    if (natMatchEs) {
+      const natTeam = normalizeTeamName(natMatchEs[1]);
+      if (natTeam && !stints.some((s) => s[0] === natTeam)) {
+        stints.push([natTeam, 2016, 2026]);
       }
     }
   }
@@ -490,9 +468,6 @@ function extractStintsFromWikitext(wikitext) {
   return stints;
 }
 
-/**
- * Bi jokalarien etapek (stints) klub edo selekzio berean urteren batean bat egiten duten kalkulatzen du.
- */
 function findStintsOverlap(stintsA, stintsB) {
   if (!stintsA?.length || !stintsB?.length) return null;
   const matches = [];
@@ -516,14 +491,9 @@ function findStintsOverlap(stintsA, stintsB) {
   return { teams: uniqueTeams, period };
 }
 
-/**
- * BFS (Breadth-First Search) Algoritmo Matematikoa:
- * Hasierako jokalariaren eta amaierakoaren artean %100ean EGIAZTATUTAKO biderik motzena aurkitzen du!
- */
 function computeVerifiedShortestPathBFS(startName, startStints, endName, endStints) {
   if (!startStints?.length || !endStints?.length) return null;
 
-  // 0 katebegi: zuzenean taldekide izan baziren
   const direct = findStintsOverlap(startStints, endStints);
   if (direct) {
     return {
@@ -533,25 +503,30 @@ function computeVerifiedShortestPathBFS(startName, startStints, endName, endStin
     };
   }
 
-  // Eraiki grafoa VERIFIED_PLAYERS_DB + start + end-ekin
   const nodes = new Map();
   for (const [pName, pStints] of Object.entries(VERIFIED_PLAYERS_DB)) {
     nodes.set(pName, pStints);
+  }
+  // Sartu baita ere cachean dauden beste jokalari guztiak (erabiltzaileak idatzitakoak barne, adib. Kai Havertz)
+  for (const [, entry] of parsedStintsCache.entries()) {
+    if (entry?.canonicalName && entry?.stints?.length) {
+      const existing = nodes.get(entry.canonicalName) || [];
+      nodes.set(entry.canonicalName, [...existing, ...entry.stints]);
+    }
   }
   nodes.set(startName, startStints);
   nodes.set(endName, endStints);
 
   const playerNames = Array.from(nodes.keys());
   const queue = [[startName]];
-  const visited = new Set([startName.toLowerCase()]);
+  const visited = new Set([stripAccents(startName)]);
 
   while (queue.length > 0) {
     const path = queue.shift();
-    if (path.length > 5) continue; // Gehienez 3-4 tarteko katebegi
+    if (path.length > 6) continue;
     const current = path[path.length - 1];
     const currentStints = nodes.get(current);
 
-    // Lehenengo begiratu ea zuzenean endName-rekin konektatzen duen
     const toEnd = findStintsOverlap(currentStints, endStints);
     if (toEnd) {
       const fullChain = [...path, endName];
@@ -572,9 +547,8 @@ function computeVerifiedShortestPathBFS(startName, startStints, endName, endStin
       };
     }
 
-    // Bestela, zabaldu bizilagunak
     for (const candidate of playerNames) {
-      const candKey = candidate.toLowerCase();
+      const candKey = stripAccents(candidate);
       if (visited.has(candKey)) continue;
       const candStints = nodes.get(candidate);
       if (findStintsOverlap(currentStints, candStints)) {
@@ -594,10 +568,7 @@ async function fetchLivePlayerContext(playerName) {
     return wikiCache.get(cacheKey);
   }
 
-  // Begiratu ea gure DB egiaztatuan dagoen
-  const dbMatchKey = Object.keys(VERIFIED_PLAYERS_DB).find(
-    (k) => k.toLowerCase() === cacheKey || k.toLowerCase().includes(cacheKey)
-  );
+  const dbMatchKey = findPlayerInVerifiedDb(cleanName);
 
   const fetchWikiLang = async (lang, query) => {
     try {
@@ -622,7 +593,7 @@ async function fetchLivePlayerContext(playerName) {
 
       const extract = (pageObj.extract || '').slice(0, 600);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
-      const stints = extractStintsFromWikitext(rawWikitext);
+      const stints = extractStintsFromWikitext(rawWikitext, extract);
 
       return {
         title: topHit.title.replace(/\s*\(.*?\)\s*$/, ''),
@@ -639,9 +610,15 @@ async function fetchLivePlayerContext(playerName) {
     fetchWikiLang('es', cleanName)
   ]);
 
-  const canonicalName = dbMatchKey || enData?.title || esData?.title || cleanName;
+  // Sartu baita ere Wikipediako tituluaren bidezko DB bilaketa (adib. erabiltzaileak "havertz" bakarrik idatzi badu -> "Kai Havertz")
+  const wikiTitleMatchKey =
+    dbMatchKey ||
+    (enData?.title ? findPlayerInVerifiedDb(enData.title) : null) ||
+    (esData?.title ? findPlayerInVerifiedDb(esData.title) : null);
+
+  const canonicalName = wikiTitleMatchKey || enData?.title || esData?.title || cleanName;
   const combinedStints = [
-    ...(dbMatchKey ? VERIFIED_PLAYERS_DB[dbMatchKey] : []),
+    ...(wikiTitleMatchKey ? VERIFIED_PLAYERS_DB[wikiTitleMatchKey] : []),
     ...(enData?.stints || []),
     ...(esData?.stints || [])
   ];
@@ -655,7 +632,7 @@ async function fetchLivePlayerContext(playerName) {
 
   const result = [
     `=== JOKALARIA: "${canonicalName}" ===`,
-    formattedStints ? `KLUBAK ETA URTEAK: ${formattedStints}` : '',
+    formattedStints ? `KLUBAK ETA SELEKZIOAK: ${formattedStints}` : '',
     enData?.extract ? `Info: ${enData.extract}` : ''
   ]
     .filter(Boolean)
@@ -675,10 +652,8 @@ export async function gatherChainLiveContext(chain) {
   }
 }
 
-export function buildVerifyPrompt(chain, liveContext = '', precalculatedBfsPath = null) {
+export function buildVerifyPrompt(chain, liveContext = '') {
   const formattedChain = chain.map((name, idx) => `${idx + 1}. "${name}"`).join(' -> ');
-  const startPlayer = chain[0];
-  const endPlayer = chain[chain.length - 1];
 
   const pairsList = [];
   for (let i = 0; i < chain.length - 1; i++) {
@@ -691,11 +666,6 @@ export function buildVerifyPrompt(chain, liveContext = '', precalculatedBfsPath 
     pairsList.push(`Katebegia ${i + 1}: "${chain[i]}" <-> "${chain[i + 1]}"${hintStr}`);
   }
 
-  const bfsHintBlock = precalculatedBfsPath
-    ? `\n✅ ALGORITMO MATEMATIKOAK (BFS) AURKITUTAKO BIDERIK MOTZENA (%100 EGIAZTATUA — ERABILI HAU "optimalPath"-EN!):
-${JSON.stringify(precalculatedBfsPath, null, 2)}\n`
-    : '';
-
   return `Futbolaren HISTORIA OSOAN (1950etik 2026/27 denboraldira arte) aditua den VAR epaile zorrotza zara.
 GARRANTZITSUA: Testu, azalpen eta iruzkin guztiak EUSKARAZ idatzi behar dituzu.
 
@@ -705,43 +675,30 @@ ${formattedChain}
 AZTERTU BEHARREKO LOTURAK (${pairsList.length} guztira):
 ${pairsList.join('\n')}
 
-📚 JOKALARIEN KLUBAK ETA URTEAK (WIKIPEDIATIK ERAUZIAK):
+📚 JOKALARIEN KLUBAK ETA SELEKZIOAK:
 --------------------------------------------------------------------------------
 ${liveContext}
 --------------------------------------------------------------------------------
 
 ⚠️ ARAU ZORROTZAK:
-1. "steps" array-ak DERRIGORREZ zehazki ${pairsList.length} elementu izan behar ditu (goiko "AZTERTU BEHARREKO LOTURAK" zerrendako bikote bakoitzeko bat, ez gehiago, ez gutxiago!).
-2. Lotura baten ondoan "[MATEMATIKOKI BAIEZTATUA: BALIOZKOA -> ...]" agertzen bada, DERRIGORREZ "valid": true jarri behar duzu klub eta urte horiekin!
-3. "correctedChain"-en erabili BETI kirol-izen labur ezagunak (adib. "Lionel Messi", "Marco Reus", "David Villa"), eta DERRIGORREZ ${chain.length} elementu izan behar ditu.
+1. "steps" array-ak DERRIGORREZ zehazki ${pairsList.length} elementu izan behar ditu (goiko "AZTERTU BEHARREKO LOTURAK" zerrendako bikote bakoitzeko bat!).
+2. Lotura baten ondoan "[MATEMATIKOKI BAIEZTATUA: BALIOZKOA -> ...]" agertzen bada, DERRIGORREZ "valid": true jarri behar duzu klub/selekzio eta urte horiekin!
+3. Kontuan hartu bai KLUBAK eta bai SELEKZIO NAZIONAL ABSOLUTUAK (adibidez: Kai Havertz eta Manuel Neuer Alemaniako Selekzioan taldekide izan ziren 2018tik 2024ra!).
 
 Itzuli SOILIK baliozko JSON objektu bat egitura zehatz honekin (azalpen guztiak EUSKARAZ):
 {
-  "correctedChain": ["1. Kirol-Izen Laburra", "2. Kirol-Izen Laburra", "..."],
+  "correctedChain": ${JSON.stringify(chain)},
   "allValid": true,
   "steps": [
     {
-      "from": "1. Kirol-Izen Laburra",
-      "to": "2. Kirol-Izen Laburra",
+      "from": "Jokalaria 1",
+      "to": "Jokalaria 2",
       "valid": true,
-      "teams": "Bat egin zuten Kluba edo Selekzioa (edo 'Ez ziren taldekide izan')",
+      "teams": "Bat egin zuten Kluba edo Selekzioa",
       "period": "Bat egindako urteak",
       "explanation": "Azalpen argia EUSKARAZ"
     }
-  ],
-  "optimalPath": {
-    "chain": ["Hasierako Jokalaria", "Zubi Jokalaria", "Amaierako Jokalaria"],
-    "stepsCount": 2,
-    "steps": [
-      {
-        "from": "Hasierako Jokalaria",
-        "to": "Zubi Jokalaria",
-        "teams": "Kluba edo Selekzioa",
-        "period": "Urteak"
-      }
-    ],
-    "commentary": "Epailearen iruzkin laburra EUSKARAZ jokalariaren katea eta bide optimoa alderatuz"
-  }
+  ]
 }`;
 }
 
@@ -809,66 +766,79 @@ async function discoverGroqModels(apiKey) {
 
 function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
   const expectedStepsCount = chain.length - 1;
+  const canonicalChain = chain.map((c) => parsedStintsCache.get(c.trim().toLowerCase())?.canonicalName || c);
+  parsed.correctedChain = canonicalChain;
 
-  // 1. AA-k erabiltzailearen "steps" zerrendan elementu gehiegi edo gutxiegi sartu baditu,
-  //    berreraiki zehazki erabiltzailearen katearen bikoteekin!
   if (!Array.isArray(parsed.steps) || parsed.steps.length !== expectedStepsCount) {
-    const fixedSteps = [];
+    parsed.steps = [];
     for (let i = 0; i < expectedStepsCount; i++) {
-      const pA = parsedStintsCache.get(chain[i].trim().toLowerCase());
-      const pB = parsedStintsCache.get(chain[i + 1].trim().toLowerCase());
-      const nameA = pA?.canonicalName || chain[i];
-      const nameB = pB?.canonicalName || chain[i + 1];
-      const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
-      fixedSteps.push({
-        from: nameA,
-        to: nameB,
-        valid: Boolean(mathOverlap),
-        teams: mathOverlap ? mathOverlap.teams : 'Ez ziren taldekide izan',
-        period: mathOverlap ? mathOverlap.period : '',
-        explanation: mathOverlap
-          ? `${nameA} eta ${nameB} taldekide izan ziren: ${mathOverlap.teams} (${mathOverlap.period}).`
-          : `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean aritu.`
+      parsed.steps.push({
+        from: canonicalChain[i],
+        to: canonicalChain[i + 1],
+        valid: false,
+        teams: 'Ez ziren taldekide izan',
+        period: '',
+        explanation: ''
       });
     }
-    parsed.steps = fixedSteps;
-    parsed.correctedChain = chain.map((c) => parsedStintsCache.get(c.trim().toLowerCase())?.canonicalName || c);
-  } else {
-    // Luzera zuzena bada, gainidatzi matematikoki baieztatutako kointzidentziak
-    for (let i = 0; i < expectedStepsCount; i++) {
-      const pA = parsedStintsCache.get(chain[i].trim().toLowerCase());
-      const pB = parsedStintsCache.get(chain[i + 1].trim().toLowerCase());
-      const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
-      if (mathOverlap) {
-        parsed.steps[i].valid = true;
-        parsed.steps[i].teams = mathOverlap.teams;
-        parsed.steps[i].period = mathOverlap.period;
+  }
+
+  for (let i = 0; i < expectedStepsCount; i++) {
+    const pA = parsedStintsCache.get(chain[i].trim().toLowerCase());
+    const pB = parsedStintsCache.get(chain[i + 1].trim().toLowerCase());
+    const nameA = canonicalChain[i];
+    const nameB = canonicalChain[i + 1];
+    parsed.steps[i].from = nameA;
+    parsed.steps[i].to = nameB;
+
+    const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
+    if (mathOverlap) {
+      const wasInvalidByAi = !parsed.steps[i].valid;
+      parsed.steps[i].valid = true;
+      parsed.steps[i].teams = mathOverlap.teams;
+      parsed.steps[i].period = mathOverlap.period;
+      if (wasInvalidByAi || !parsed.steps[i].explanation || /ez ziren|ez dute/i.test(parsed.steps[i].explanation)) {
+        parsed.steps[i].explanation = `${nameA} eta ${nameB} taldekide izan ziren: ${mathOverlap.teams} (${mathOverlap.period}).`;
       }
+    } else if (!parsed.steps[i].explanation) {
+      parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean aritu.`;
     }
   }
 
   parsed.allValid = parsed.steps.every((s) => Boolean(s.valid));
 
-  // 2. Bide optimoa (optimalPath): BFS algoritmo matematikoak bide bat aurkitu badu,
-  //    BETI ezarri BFS bide matematikoa (%100 egiaztatua baita)!
+  // Bide optimoa (optimalPath): BETI erabili BFS algoritmo matematikoak kalkulatutako bidea!
   if (precalculatedBfsPath && Array.isArray(precalculatedBfsPath.chain) && precalculatedBfsPath.chain.length >= 2) {
     const intermCount = Math.max(0, precalculatedBfsPath.chain.length - 2);
-    const defaultComment =
-      intermCount === 0
-        ? `${precalculatedBfsPath.chain[0]} eta ${precalculatedBfsPath.chain[1]} zuzenean taldekide izan ziren!`
-        : `Biderik motzena ${precalculatedBfsPath.chain.join(' → ')} da (${
-            intermCount === 1 ? 'tarteko katebegi 1' : `tarteko ${intermCount} katebegi`
-          }).`;
+    const userIntermCount = Math.max(0, chain.length - 2);
 
-    const aiComment = parsed?.optimalPath?.commentary || '';
-    const isAiCommentBad = /ez ziren|ez dago|no coincidieron|ez dute inolaz/i.test(aiComment);
+    let commentary = '';
+    if (parsed.allValid && userIntermCount <= intermCount) {
+      commentary = `Bikain! Aurkitu duzun katea biderik motzena da (${
+        userIntermCount === 1 ? 'tarteko katebegi 1' : `tarteko ${userIntermCount} katebegi`
+      })!`;
+    } else {
+      commentary =
+        intermCount === 0
+          ? `${precalculatedBfsPath.chain[0]} eta ${precalculatedBfsPath.chain[1]} zuzenean taldekide izan ziren!`
+          : `Biderik motzena ${precalculatedBfsPath.chain.join(' → ')} da (${
+              intermCount === 1 ? 'tarteko katebegi 1' : `tarteko ${intermCount} katebegi`
+            }).`;
+    }
 
     parsed.optimalPath = {
       chain: precalculatedBfsPath.chain,
       stepsCount: precalculatedBfsPath.stepsCount,
       steps: precalculatedBfsPath.steps,
-      commentary: aiComment && !isAiCommentBad ? aiComment : defaultComment
+      commentary
     };
+  } else {
+    // Ez utzi inoiz "Ez ziren taldekide izan" duen optimalPath faltsurik
+    const optSteps = parsed?.optimalPath?.steps || [];
+    const hasBrokenOptStep = optSteps.some((s) => /ez ziren|no coincidieron/i.test(s.teams || ''));
+    if (hasBrokenOptStep) {
+      delete parsed.optimalPath;
+    }
   }
 
   return parsed;
@@ -935,7 +905,7 @@ export async function callGeminiVerification(chain, apiKey) {
 
   const trimmedKey = apiKey.trim();
 
-  // 1. Deskargatu denbora errealean jokalarien ibilbide egituratua Wikipediatik
+  // 1. Deskargatu denbora errealean jokalarien ibilbide egituratua (DB + Wikipedia)
   const liveContext = await gatherChainLiveContext(chain);
 
   // 2. Kalkulatu MATEMATIKOKI (BFS algoritmoarekin) biderik motzena hasierako eta amaierako jokalarien artean!
@@ -951,7 +921,7 @@ export async function callGeminiVerification(chain, apiKey) {
         )
       : null;
 
-  const prompt = buildVerifyPrompt(chain, liveContext, precalculatedBfsPath);
+  const prompt = buildVerifyPrompt(chain, liveContext);
 
   if (trimmedKey.startsWith('gsk_')) {
     return await callGroqVerification(prompt, chain, precalculatedBfsPath, trimmedKey);
