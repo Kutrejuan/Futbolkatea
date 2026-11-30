@@ -433,29 +433,41 @@ function extractStintsFromWikitext(wikitext) {
   const stints = [];
   if (!wikitext) return stints;
 
+  // 1. Kendu iruzkinak eta <ref>...</ref> etiketak lehenik
+  const preCleaned = wikitext
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+    .replace(/<ref[^/>]*\/>/gi, '');
+
+  // 2. Ordezkatu [[Esteka|Testua]] -> Testua, barruko "|" ikurrak ez apurtzeko!
+  //    Eta {{Txantiloia|...}} -> kendu
+  const withoutLinks = preCleaned
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\{\{0\}\}/g, '')
+    .replace(/\{\{[^}]*\}\}/g, '');
+
+  // 3. Orain banatu BAI lerro-jauzien (\n) ETA BAI barra bertikalen (|) arabera!
+  //    Horrela "| years9 = 2017– | clubs9 = Girona | caps9 = 281" lerro berean badaude ere,
+  //    eremu bakoitza banan-banan irakurtzen da!
   const fields = {};
-  const lines = wikitext.split('\n');
+  const tokens = withoutLinks.split(/\r?\n|\|/);
 
-  for (const rawLine of lines) {
-    const match = rawLine.match(/^\s*\|\s*([a-zA-Z0-9_áéíóúñ]+)\s*=\s*(.+)$/);
+  for (const rawToken of tokens) {
+    const match = rawToken.match(/^\s*([a-zA-Z0-9_áéíóúñ]+)\s*=\s*(.+)$/);
     if (!match) continue;
-    const key = match[1].toLowerCase().trim();
-    const val = match[2]
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
-      .replace(/<ref[^/>]*\/>/gi, '')
-      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
-      .replace(/\{\{0\}\}/g, '')
-      .replace(/\{\{[^}]*\}\}/g, '')
-      .trim();
-
-    if (val) fields[key] = val;
+    // Normalizatu gakoa azpimarra ("_") kenduta:
+    // "current_club" -> "currentclub", "national_team1" -> "nationalteam1", "national_years1" -> "nationalyears1"
+    const key = match[1].toLowerCase().replace(/_/g, '').trim();
+    const val = match[2].trim();
+    if (val) {
+      fields[key] = val;
+    }
   }
 
   for (let i = 1; i <= 25; i++) {
     // SOILIK jokalari gisa ("clubs1" / "years1"); INOIZ EZ "managerclubs1" / "manageryears1"!
-    const rawClub = fields[`clubs${i}`];
-    const rawYrs = fields[`years${i}`];
+    const rawClub = fields[`clubs${i}`] || fields[`club${i}`];
+    const rawYrs = fields[`years${i}`] || fields[`year${i}`];
     const team = normalizeTeamName(rawClub);
     const range = parseYearsRange(rawYrs);
     if (team && range) {
@@ -464,7 +476,7 @@ function extractStintsFromWikitext(wikitext) {
   }
 
   // SOILIK gehitu currentclub baldin eta ez bada entrenatzailea eta ez badago jada stints-en
-  const isManager = Boolean(fields.manageryears1 || fields.managerclubs1 || fields['equipos_entrenados']);
+  const isManager = Boolean(fields.manageryears1 || fields.managerclubs1 || fields['equiposentrenados']);
   if (!isManager && (fields.currentclub || fields.club)) {
     const curTeam = normalizeTeamName(fields.currentclub || fields.club);
     if (curTeam && !stints.some((s) => s[0].toLowerCase() === curTeam.toLowerCase())) {
@@ -472,7 +484,7 @@ function extractStintsFromWikitext(wikitext) {
     }
   }
 
-  // Selekzio nazionalak: SOILIK nationalyears1..15 urte errealak daudenean (EZ asmatu 2016-2026!)
+  // Selekzio nazionalak: "nationalteam1..15" (edo "national_team1..15" azpimarra kenduta)
   for (let i = 1; i <= 15; i++) {
     const rawNat = fields[`nationalteam${i}`];
     const rawNyrs = fields[`nationalyears${i}`];
