@@ -376,6 +376,68 @@ const wikiCache = new Map();
 const parsedStintsCache = new Map();
 let cachedGroqModels = null;
 
+// Kultura popularrean oso errotuta dauden futbolarien ezizenak / motak
+const POP_CULTURE_NICKNAMES = {
+  'cr7': 'Cristiano Ronaldo',
+  'el bicho': 'Cristiano Ronaldo',
+  'bicho': 'Cristiano Ronaldo',
+  'r9': 'Ronaldo Nazário',
+  'o fenomeno': 'Ronaldo Nazário',
+  'el fenomeno': 'Ronaldo Nazário',
+  'ronaldo nazario': 'Ronaldo Nazário',
+  'la pulga': 'Lionel Messi',
+  'pulga': 'Lionel Messi',
+  'leo messi': 'Lionel Messi',
+  'd10s': 'Diego Maradona',
+  'el pelusa': 'Diego Maradona',
+  'pelusa': 'Diego Maradona',
+  'o rei': 'Pelé',
+  'zizou': 'Zinedine Zidane',
+  'dinho': 'Ronaldinho',
+  'gaucho': 'Ronaldinho',
+  'ronaldinho gaucho': 'Ronaldinho',
+  'kun': 'Sergio Agüero',
+  'kun aguero': 'Sergio Agüero',
+  'el kun': 'Sergio Agüero',
+  'dibu': 'Emiliano Martínez',
+  'dibu martinez': 'Emiliano Martínez',
+  'el dibu': 'Emiliano Martínez',
+  'fideo': 'Ángel Di María',
+  'el fideo': 'Ángel Di María',
+  'cholo': 'Diego Simeone',
+  'el cholo': 'Diego Simeone',
+  'cholo simeone': 'Diego Simeone',
+  'el nino': 'Fernando Torres',
+  'nino torres': 'Fernando Torres',
+  'el guaje': 'David Villa',
+  'guaje villa': 'David Villa',
+  'chicharito': 'Javier Hernández',
+  'el chicharito': 'Javier Hernández',
+  'batigol': 'Gabriel Batistuta',
+  'ibra': 'Zlatan Ibrahimović',
+  'kaiser': 'Franz Beckenbauer',
+  'el kaiser': 'Franz Beckenbauer',
+  'il capitano': 'Francesco Totti',
+  'pinturicchio': 'Alessandro Del Piero',
+  'il divin codino': 'Roberto Baggio',
+  'guti': 'Guti (footballer)',
+  'piojo': 'Claudio López',
+  'piojo lopez': 'Claudio López',
+  'el piojo': 'Claudio López',
+  'magico gonzalez': 'Mágico González',
+  'el brujo': 'Quini',
+  'quini': 'Quini',
+  'txingurri': 'Ernesto Valverde',
+  'el pistolero': 'Luis Suárez',
+  'lucho': 'Luis Enrique',
+  'tiburon': 'Ferran Torres',
+  'el tiburon': 'Ferran Torres',
+  'araña': 'Julián Álvarez',
+  'la arana': 'Julián Álvarez',
+  'carletto': 'Carlo Ancelotti',
+  'bambino': 'Antonio Cassano'
+};
+
 function stripAccents(str) {
   return String(str)
     .toLowerCase()
@@ -384,18 +446,30 @@ function stripAccents(str) {
     .trim();
 }
 
-function findPlayerInVerifiedDb(queryName) {
+function resolvePopNickname(rawInput) {
+  const norm = stripAccents(rawInput);
+  return POP_CULTURE_NICKNAMES[norm] || rawInput.trim();
+}
+
+function findAllPlayersInVerifiedDb(queryName) {
   const qNorm = stripAccents(queryName);
-  if (!qNorm) return null;
+  if (!qNorm) return [];
+  const exact = [];
+  const partial = [];
   for (const key of Object.keys(VERIFIED_PLAYERS_DB)) {
     const kNorm = stripAccents(key);
-    if (kNorm === qNorm) return key;
+    if (kNorm === qNorm) {
+      exact.push(key);
+    } else if (kNorm.split(/\s+/).includes(qNorm) || kNorm.includes(qNorm) || qNorm.includes(kNorm)) {
+      partial.push(key);
+    }
   }
-  for (const key of Object.keys(VERIFIED_PLAYERS_DB)) {
-    const kNorm = stripAccents(key);
-    if (kNorm.includes(qNorm) || qNorm.includes(kNorm)) return key;
-  }
-  return null;
+  return [...exact, ...partial];
+}
+
+function findPlayerInVerifiedDb(queryName) {
+  const all = findAllPlayersInVerifiedDb(queryName);
+  return all.length > 0 ? all[0] : null;
 }
 
 function parseYearsRange(rawYears) {
@@ -630,13 +704,14 @@ function titleMatchesQuery(wikiTitle, queryName) {
 }
 
 async function fetchLivePlayerContext(playerName) {
-  const cleanName = playerName.trim();
-  const cacheKey = cleanName.toLowerCase();
+  const cleanName = resolvePopNickname(playerName.trim());
+  const cacheKey = playerName.trim().toLowerCase();
   if (wikiCache.has(cacheKey)) {
     return wikiCache.get(cacheKey);
   }
 
-  const dbMatchKey = findPlayerInVerifiedDb(cleanName);
+  const dbMatches = findAllPlayersInVerifiedDb(cleanName);
+  const dbMatchKey = dbMatches[0] || null;
 
   const fetchWikiLang = async (lang, query) => {
     try {
@@ -650,9 +725,6 @@ async function fetchLivePlayerContext(playerName) {
       const hits = (sData?.query?.search || []).filter((h) => titleMatchesQuery(h.title, query));
       if (hits.length === 0) return null;
 
-      // Deskargatu lehen 3 hautagaiak aldi berean: horrela lehenengoa abizen-orri bat bada
-      // (adib. "Tsygankov" desanbiguazio orria, Infobox gabea), benetako futbolariaren Infobox-a duena
-      // (adib. "Viktor Tsyhankov") aukeratzen du!
       const candidateTitles = hits.slice(0, 3).map((h) => h.title);
       const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
         candidateTitles.join('|')
@@ -663,7 +735,7 @@ async function fetchLivePlayerContext(playerName) {
       const pages = Object.values(pData?.query?.pages || {});
       if (pages.length === 0) return null;
 
-      let bestCandidate = null;
+      const validCandidates = [];
 
       for (const pageObj of pages) {
         const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
@@ -677,13 +749,18 @@ async function fetchLivePlayerContext(playerName) {
           stints,
           score: stints.length * 10 + (hasInfobox ? 5 : 0)
         };
-
-        if (!bestCandidate || candidate.score > bestCandidate.score) {
-          bestCandidate = candidate;
+        if (candidate.stints.length > 0 || hasInfobox) {
+          validCandidates.push(candidate);
         }
       }
 
-      return bestCandidate;
+      validCandidates.sort((a, b) => b.score - a.score);
+      if (validCandidates.length === 0) return null;
+
+      return {
+        ...validCandidates[0],
+        allCandidates: validCandidates
+      };
     } catch (_) {
       return null;
     }
@@ -694,7 +771,6 @@ async function fetchLivePlayerContext(playerName) {
     fetchWikiLang('es', cleanName)
   ]);
 
-  // SOILIK onartu Wikipediako tituluaren bidezko DB lotura baldin eta titulua erabiltzailearen izenarekin bat badator!
   const wikiTitleMatchKey =
     dbMatchKey ||
     (enData?.title && titleMatchesQuery(enData.title, cleanName) ? findPlayerInVerifiedDb(enData.title) : null) ||
@@ -705,9 +781,28 @@ async function fetchLivePlayerContext(playerName) {
     ? [...VERIFIED_PLAYERS_DB[wikiTitleMatchKey]]
     : [...(enData?.stints || []), ...(esData?.stints || [])];
 
+  // Abizen berbera duten hautagai guztiak gorde ("Williams" -> Nico Williams + Iñaki Williams, etab.)
+  // horrela "Pro-Jugador" desanbiguazioak katea baliozko egiten duen anaia/izenkidea aukeratzen du automatikoki!
+  const alternateProfiles = [];
+  for (const dbKey of dbMatches) {
+    alternateProfiles.push({
+      canonicalName: dbKey,
+      stints: [...VERIFIED_PLAYERS_DB[dbKey]]
+    });
+  }
+  for (const cand of enData?.allCandidates || []) {
+    if (cand.stints?.length && !alternateProfiles.some((p) => p.canonicalName === cand.title)) {
+      alternateProfiles.push({
+        canonicalName: cand.title,
+        stints: cand.stints
+      });
+    }
+  }
+
   parsedStintsCache.set(cacheKey, {
     canonicalName,
-    stints: combinedStints
+    stints: combinedStints,
+    alternates: alternateProfiles
   });
 
   const formattedStints = combinedStints.map(([t, s, e]) => `${t} (${s}–${e})`).join(' ; ');
@@ -724,10 +819,46 @@ async function fetchLivePlayerContext(playerName) {
   return result;
 }
 
+/**
+ * Pro-Jugador Desanbiguazio Automatikoko Funtzioa:
+ * Erabiltzaileak abizena bakarrik idatzi badu (adib. "Williams", "Ronaldo", "Hernández", "Suárez"),
+ * eta abizen hori duten hainbat futbolari badaude (adib. Nico Williams vs Iñaki Williams),
+ * automatikoki aukeratzen du aurreko eta hurrengo katebegiarekin lotura BALIOZKOA egiten duen hautagaia!
+ */
+function autoResolveAmbiguousCandidatesInChain(chain) {
+  for (let i = 0; i < chain.length; i++) {
+    const key = chain[i].trim().toLowerCase();
+    const entry = parsedStintsCache.get(key);
+    if (!entry || !entry.alternates || entry.alternates.length <= 1) continue;
+
+    const prevEntry = i > 0 ? parsedStintsCache.get(chain[i - 1].trim().toLowerCase()) : null;
+    const nextEntry = i < chain.length - 1 ? parsedStintsCache.get(chain[i + 1].trim().toLowerCase()) : null;
+
+    let bestAlt = entry;
+    let bestConnections = -1;
+
+    for (const alt of entry.alternates) {
+      let connections = 0;
+      if (prevEntry && findStintsOverlap(prevEntry.stints, alt.stints)) connections++;
+      if (nextEntry && findStintsOverlap(alt.stints, nextEntry.stints)) connections++;
+      if (connections > bestConnections) {
+        bestConnections = connections;
+        bestAlt = alt;
+      }
+    }
+
+    if (bestConnections > 0 && bestAlt.canonicalName !== entry.canonicalName) {
+      entry.canonicalName = bestAlt.canonicalName;
+      entry.stints = bestAlt.stints;
+    }
+  }
+}
+
 export async function gatherChainLiveContext(chain) {
   try {
     const uniquePlayers = [...new Set(chain.map((p) => p.trim()).filter(Boolean))];
     const results = await Promise.all(uniquePlayers.map((p) => fetchLivePlayerContext(p)));
+    autoResolveAmbiguousCandidatesInChain(chain);
     return results.join('\n\n');
   } catch (_) {
     return '';
