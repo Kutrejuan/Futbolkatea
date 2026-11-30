@@ -36,6 +36,16 @@ const TEAM_ALIASES = [
   [/\b(celta de vigo|celta)\b/i, 'Celta de Vigo'],
   [/\b(real zaragoza|zaragoza)\b/i, 'Real Zaragoza'],
   [/\b(deportivo de la coru[ñn]a|deportivo la coru[ñn]a)\b/i, 'Deportivo de La Coruña'],
+  [/\b(girona fc|girona)\b/i, 'Girona FC'],
+  [/\b(ca osasuna|osasuna)\b/i, 'CA Osasuna'],
+  [/\b(deportivo alav[eé]s|alav[eé]s)\b/i, 'Deportivo Alavés'],
+  [/\b(getafe cf|getafe)\b/i, 'Getafe CF'],
+  [/\b(rayo vallecano)\b/i, 'Rayo Vallecano'],
+  [/\b(ud las palmas|las palmas)\b/i, 'UD Las Palmas'],
+  [/\b(cd legan[eé]s|legan[eé]s)\b/i, 'CD Leganés'],
+  [/\b(real valladolid|valladolid)\b/i, 'Real Valladolid'],
+  [/\b(sd eibar|eibar)\b/i, 'SD Eibar'],
+  [/\b(dynamo kyiv|dinamo de kiev)\b/i, 'Dynamo Kyiv'],
   [/\b(m[aá]laga cf|m[aá]laga)\b/i, 'Málaga CF'],
   [/\b(manchester united|man united)\b/i, 'Manchester United'],
   [/\b(manchester city|man city)\b/i, 'Manchester City'],
@@ -391,101 +401,86 @@ function findPlayerInVerifiedDb(queryName) {
 function parseYearsRange(rawYears) {
   if (!rawYears) return null;
   const cleaned = rawYears
-    .replace(/&ndash;|&#8211;|—|–/g, '-')
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/\{\{0\}\}/g, '')
-    .replace(/&nbsp;/g, ' ');
-  const m = cleaned.match(/(\d{4})\s*-\s*(\d{4})?/);
-  if (!m) {
-    const single = cleaned.match(/(\d{4})/);
-    if (single) {
-      const y = Number(single[1]);
-      return [y, y];
-    }
-    return null;
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&ndash;|&#8211;|—|–|−/g, '-')
+    .trim();
+
+  // 1. Urte-tartea bi urterekin: "2012-2019"
+  const mBoth = cleaned.match(/(\d{4})\s*-\s*(\d{4})/);
+  if (mBoth) {
+    return [Number(mBoth[1]), Number(mBoth[2])];
   }
-  const start = Number(m[1]);
-  const end = m[2] ? Number(m[2]) : 2026;
-  return [start, end];
+
+  // 2. Urte-tarte irekia gidoiarekin amaieran (aktibo jarraitzen du): "2017-" edo "2023-present"
+  const mOpen = cleaned.match(/(\d{4})\s*-\s*(?:present|orain|actualidad|$)/i);
+  if (mOpen) {
+    return [Number(mOpen[1]), 2026];
+  }
+
+  // 3. Urte bakarra gidoirik gabe (adib. Pedro Gonçalves selekzioan: "2021"): [2021, 2021]
+  const mSingle = cleaned.match(/(\d{4})/);
+  if (mSingle) {
+    const y = Number(mSingle[1]);
+    return [y, y];
+  }
+
+  return null;
 }
 
-function extractStintsFromWikitext(wikitext, extractText = '') {
+function extractStintsFromWikitext(wikitext) {
   const stints = [];
-  if (wikitext) {
-    const fields = {};
-    const lines = wikitext.split('\n');
+  if (!wikitext) return stints;
 
-    for (const rawLine of lines) {
-      const match = rawLine.match(/^\s*\|\s*([a-zA-Z0-9_áéíóúñ]+)\s*=\s*(.+)$/);
-      if (!match) continue;
-      const key = match[1].toLowerCase().trim();
-      const val = match[2]
-        .replace(/<!--[\s\S]*?-->/g, '')
-        .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
-        .replace(/<ref[^/>]*\/>/gi, '')
-        .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
-        .replace(/\{\{0\}\}/g, '')
-        .replace(/\{\{[^}]*\}\}/g, '')
-        .trim();
+  const fields = {};
+  const lines = wikitext.split('\n');
 
-      if (val) fields[key] = val;
-    }
+  for (const rawLine of lines) {
+    const match = rawLine.match(/^\s*\|\s*([a-zA-Z0-9_áéíóúñ]+)\s*=\s*(.+)$/);
+    if (!match) continue;
+    const key = match[1].toLowerCase().trim();
+    const val = match[2]
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
+      .replace(/<ref[^/>]*\/>/gi, '')
+      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+      .replace(/\{\{0\}\}/g, '')
+      .replace(/\{\{[^}]*\}\}/g, '')
+      .trim();
 
-    for (let i = 1; i <= 20; i++) {
-      // SOILIK jokalari gisa ("clubs1" / "years1"); INOIZ EZ "managerclubs1" / "manageryears1" (entrenatzaile aroa)!
-      const rawClub = fields[`clubs${i}`];
-      const rawYrs = fields[`years${i}`];
-      const team = normalizeTeamName(rawClub);
-      const range = parseYearsRange(rawYrs);
-      if (team && range) {
-        stints.push([team, range[0], range[1]]);
-      }
-    }
+    if (val) fields[key] = val;
+  }
 
-    // SOILIK gehitu currentclub baldin eta ez bada entrenatzailea (manageryears1 ez badago eta years1..20 azken urtea >= 2024 bada)
-    const isManager = Boolean(fields.manageryears1 || fields.managerclubs1 || fields['equipos_entrenados']);
-    if (!isManager && (fields.currentclub || fields.club)) {
-      const curTeam = normalizeTeamName(fields.currentclub || fields.club);
-      if (curTeam && !stints.some((s) => s[0] === curTeam && s[2] >= 2024)) {
-        stints.push([curTeam, 2025, 2026]);
-      }
-    }
-
-    for (let i = 1; i <= 12; i++) {
-      const rawNat = fields[`nationalteam${i}`];
-      const rawNyrs = fields[`nationalyears${i}`];
-      if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic/i.test(rawNat)) {
-        const natTeam = normalizeTeamName(rawNat);
-        // EZ asmatu [2015, 2026] erretiratutako jokalarientzat! Soilik urte erreala badago:
-        const range = parseYearsRange(rawNyrs);
-        if (natTeam && range) {
-          stints.push([natTeam, range[0], range[1]]);
-        }
-      }
-    }
-
-    // Wikipedia ES: "| selección = Alemania"
-    if (fields['selección'] || fields['seleccion']) {
-      const natEs = normalizeTeamName(fields['selección'] || fields['seleccion']);
-      if (natEs && !stints.some((s) => s[0] === natEs)) {
-        stints.push([natEs, 2015, 2026]);
-      }
+  for (let i = 1; i <= 25; i++) {
+    // SOILIK jokalari gisa ("clubs1" / "years1"); INOIZ EZ "managerclubs1" / "manageryears1"!
+    const rawClub = fields[`clubs${i}`];
+    const rawYrs = fields[`years${i}`];
+    const team = normalizeTeamName(rawClub);
+    const range = parseYearsRange(rawYrs);
+    if (team && range) {
+      stints.push([team, range[0], range[1]]);
     }
   }
 
-  // Testu laburpenetik selekzio nazionala detektatu ("and the Germany national team", "internacional con la selección de...")
-  if (extractText) {
-    const natMatchEn = extractText.match(/the\s+([A-Z][a-z]+)\s+national\s+(?:football\s+)?team/);
-    if (natMatchEn) {
-      const natTeam = normalizeTeamName(natMatchEn[1]);
-      if (natTeam && !stints.some((s) => s[0] === natTeam)) {
-        stints.push([natTeam, 2016, 2026]);
-      }
+  // SOILIK gehitu currentclub baldin eta ez bada entrenatzailea eta ez badago jada stints-en
+  const isManager = Boolean(fields.manageryears1 || fields.managerclubs1 || fields['equipos_entrenados']);
+  if (!isManager && (fields.currentclub || fields.club)) {
+    const curTeam = normalizeTeamName(fields.currentclub || fields.club);
+    if (curTeam && !stints.some((s) => s[0].toLowerCase() === curTeam.toLowerCase())) {
+      stints.push([curTeam, 2025, 2026]);
     }
-    const natMatchEs = extractText.match(/selecci[oó]n\s+(?:de\s+f[uú]tbol\s+de\s+|nacional\s+de\s+)([A-ZÁÉÍÓÚ][a-záéíóúñ]+)/i);
-    if (natMatchEs) {
-      const natTeam = normalizeTeamName(natMatchEs[1]);
-      if (natTeam && !stints.some((s) => s[0] === natTeam)) {
-        stints.push([natTeam, 2016, 2026]);
+  }
+
+  // Selekzio nazionalak: SOILIK nationalyears1..15 urte errealak daudenean (EZ asmatu 2016-2026!)
+  for (let i = 1; i <= 15; i++) {
+    const rawNat = fields[`nationalteam${i}`];
+    const rawNyrs = fields[`nationalyears${i}`];
+    if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic|\bB\b/i.test(rawNat)) {
+      const natTeam = normalizeTeamName(rawNat);
+      const range = parseYearsRange(rawNyrs);
+      if (natTeam && range) {
+        stints.push([natTeam, range[0], range[1]]);
       }
     }
   }
@@ -622,7 +617,9 @@ async function fetchLivePlayerContext(playerName) {
       const bestHit = hits.find((h) => titleMatchesQuery(h.title, query)) || hits[0];
       if (!bestHit || !titleMatchesQuery(bestHit.title, query)) return null;
 
-      const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
+      // &redirects=1 DERRIGORREZKOA da Wikipediak berbideratzeak (redirects) automatikoki jarrai ditzan
+      // eta Infobox osoa (clubs1..20, nationalyears1..15) itzul dezan!
+      const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
         bestHit.title
       )}&format=json&origin=*`;
       const pRes = await fetch(pageUrl);
@@ -634,7 +631,7 @@ async function fetchLivePlayerContext(playerName) {
 
       const extract = (pageObj.extract || '').slice(0, 750);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
-      const stints = extractStintsFromWikitext(rawWikitext, extract);
+      const stints = extractStintsFromWikitext(rawWikitext);
 
       return {
         title: bestHit.title.replace(/\s*\(.*?\)\s*$/, ''),
