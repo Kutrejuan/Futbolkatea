@@ -703,15 +703,29 @@ function levenshteinDistance(a, b) {
 
 function titleMatchesQuery(wikiTitle, queryName) {
   if (!wikiTitle || !queryName) return false;
-  const tNorm = stripAccents(wikiTitle);
+  // Kendu parentesi barruko "(footballer, born 1990)" edo "(futbolista)" zatia titulutik konparatu aurretik!
+  const cleanWikiTitle = wikiTitle.replace(/\s*\(.*?\)\s*$/, '').trim();
+  const tNorm = stripAccents(cleanWikiTitle);
   const qNorm = stripAccents(queryName);
-  if (tNorm.includes(qNorm) || qNorm.includes(tNorm)) return true;
+
+  // 1. Bat etortze zuzena edo bata bestearen barruan egotea (adib. "Nacho" barruan dago "Nacho Fernandez"-en!)
+  if (tNorm === qNorm || tNorm.includes(qNorm) || qNorm.includes(tNorm)) return true;
 
   const qTokens = qNorm.split(/\s+/).filter((w) => w.length >= 3 && !['de', 'del', 'van', 'von', 'el'].includes(w));
   const tTokens = tNorm.split(/\s+/).filter((w) => w.length >= 3);
-  if (qTokens.length === 0) return false;
+  if (qTokens.length === 0 || tTokens.length === 0) return false;
 
-  // Onartu transliterazio/ortografia aldaera txikiak (adib. "tsygankov" vs "tsyhankov", "kvaratskhelia", etab.)
+  // 2. Wikipediako tituluko hitz GUZTIAK erabiltzailearen bilaketan badaude (adib. Wiki: "Nacho", Query: "Nacho Fernández")
+  const allWikiTokensInQuery = tTokens.every((tTok) =>
+    qTokens.some(
+      (qTok) =>
+        tTok === qTok ||
+        (qTok.length >= 5 && tTok.length >= 5 && levenshteinDistance(qTok, tTok) <= 2)
+    )
+  );
+  if (allWikiTokensInQuery) return true;
+
+  // 3. Erabiltzailearen hitz GUZTIAK Wikipediako tituluan badaude (adib. Query: "Tsygankov", Wiki: "Viktor Tsyhankov")
   return qTokens.every((qTok) =>
     tTokens.some(
       (tTok) =>
@@ -762,11 +776,17 @@ async function fetchLivePlayerContext(playerName) {
         const stints = extractStintsFromWikitext(rawWikitext);
         const hasInfobox = /infobox football biography|ficha de deportista/i.test(rawWikitext);
 
+        // Begiratu ea query-ko hitz guztiak artikuluaren izen osoan (full_name / extract) agertzen diren,
+        // horrela "Nacho (footballer, born 1990)" (José Ignacio Fernández Iglesias) lehenesten du beste "Nacho" batzuen aurretik!
+        const qTokens = stripAccents(query).split(/\s+/).filter((w) => w.length >= 3);
+        const fullTextNorm = stripAccents((pageObj.title || '') + ' ' + extract + ' ' + rawWikitext.slice(0, 800));
+        const matchedQueryTokens = qTokens.filter((tok) => fullTextNorm.includes(tok)).length;
+
         const candidate = {
           title: (pageObj.title || '').replace(/\s*\(.*?\)\s*$/, ''),
           extract,
           stints,
-          score: stints.length * 10 + (hasInfobox ? 5 : 0)
+          score: matchedQueryTokens * 25 + stints.length * 10 + (hasInfobox ? 15 : 0)
         };
         if (candidate.stints.length > 0 || hasInfobox) {
           validCandidates.push(candidate);
