@@ -1,10 +1,10 @@
-import { callGeminiVerification } from './gemini-engine.js?v=28';
+import { callGeminiVerification } from './gemini-engine.js?v=29';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
   TIER_3_LALIGA_AND_EURO_CLUBS,
   TIER_4_LEGENDS
-} from './players-pool.js?v=28';
+} from './players-pool.js?v=29';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 560+ FUTBOLARI POPULARITATEAREN ETA LIGAREN ARABERA SAILKATUTA

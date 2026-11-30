@@ -337,7 +337,11 @@ const VERIFIED_PLAYERS_DB = {
   'Predrag Mijatović': [['Valencia CF', 1993, 1996], ['Real Madrid', 1996, 1999], ['ACF Fiorentina', 1999, 2002], ['Serbia/Jugoslaviako Selekzioa', 1989, 2003]],
   'Fernando Hierro': [['Real Madrid', 1989, 2003], ['Espainiako Selekzioa', 1989, 2002]],
   'Pep Guardiola': [['FC Barcelona', 1990, 2001], ['Brescia', 2001, 2003], ['AS Roma', 2002, 2003], ['Espainiako Selekzioa', 1992, 2001]],
-  'Luis Enrique': [['Real Madrid', 1991, 1996], ['FC Barcelona', 1996, 2004], ['Espainiako Selekzioa', 1991, 2002]],
+  'Luis Enrique': [['Sporting de Gijón', 1989, 1991], ['Real Madrid', 1991, 1996], ['FC Barcelona', 1996, 2004], ['Espainiako Selekzioa', 1991, 2002]],
+  'Cristian Romero': [['Belgrano', 2016, 2018], ['Genoa', 2018, 2020], ['Atalanta', 2020, 2021], ['Tottenham Hotspur', 2021, 2026], ['Atlético de Madrid', 2026, 2026], ['Argentinako Selekzioa', 2021, 2026]],
+  'Wojciech Szczęsny': [['Arsenal FC', 2009, 2015], ['Brentford', 2009, 2010], ['AS Roma', 2015, 2017], ['Juventus', 2017, 2024], ['FC Barcelona', 2024, 2026], ['Poloniako Selekzioa', 2009, 2024]],
+  'Dušan Vlahović': [['Partizan', 2016, 2018], ['ACF Fiorentina', 2018, 2022], ['Juventus', 2022, 2026], ['Beşiktaş', 2026, 2026], ['Serbia/Jugoslaviako Selekzioa', 2020, 2026]],
+  'Raphinha': [['Vitória Guimarães', 2016, 2018], ['Sporting CP', 2018, 2019], ['Rennes', 2019, 2020], ['Leeds United', 2020, 2022], ['FC Barcelona', 2022, 2026], ['Brasilgo Selekzioa', 2021, 2026]],
   'Andoni Zubizarreta': [['Athletic Club', 1981, 1986], ['FC Barcelona', 1986, 1994], ['Valencia CF', 1994, 1998], ['Espainiako Selekzioa', 1985, 1998]],
   'Txiki Begiristain': [['Real Sociedad', 1982, 1988], ['FC Barcelona', 1988, 1995], ['Deportivo de La Coruña', 1995, 1997], ['Espainiako Selekzioa', 1988, 1994]],
   'José Mari Bakero': [['Real Sociedad', 1980, 1988], ['FC Barcelona', 1988, 1996], ['Espainiako Selekzioa', 1987, 1994]],
@@ -436,6 +440,11 @@ const POP_CULTURE_NICKNAMES = {
   'el tiburon': 'Ferran Torres',
   'araña': 'Julián Álvarez',
   'la arana': 'Julián Álvarez',
+  'cuti': 'Cristian Romero',
+  'el cuti': 'Cristian Romero',
+  'cuti romero': 'Cristian Romero',
+  'cristian romero': 'Cristian Romero',
+  'cristian gabriel romero': 'Cristian Romero',
   'carletto': 'Carlo Ancelotti',
   'bambino': 'Antonio Cassano'
 };
@@ -445,6 +454,11 @@ function stripAccents(str) {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/đ/g, 'd')
+    .replace(/ß/g, 'ss')
     .trim();
 }
 
@@ -516,11 +530,13 @@ function extractStintsFromWikitext(wikitext) {
     .replace(/<ref[^/>]*\/>/gi, '');
 
   // 2. Ordezkatu [[Esteka|Testua]] -> Testua, barruko "|" ikurrak ez apurtzeko!
-  //    Eta {{Txantiloia|...}} -> kendu
+  //    KONTUZ!: Txantiloi txikiak kentzean (/\{\{[^{}\n]*\}\}/g), INOIZ EZ gurutzatu lerro-jauzirik (\n),
+  //    bestela hasierako "{{Infobox football biography" irekierak Infobox osoa jaten zuen!
   const withoutLinks = preCleaned
     .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
     .replace(/\{\{0\}\}/g, '')
-    .replace(/\{\{[^}]*\}\}/g, '');
+    .replace(/\{\{[^{}\n]*\}\}/g, '')
+    .replace(/\{\{[^{}\n]*\}\}/g, '');
 
   // 3. Orain banatu BAI lerro-jauzien (\n) ETA BAI barra bertikalen (|) arabera!
   //    Horrela "| years9 = 2017– | clubs9 = Girona | caps9 = 281" lerro berean badaude ere,
@@ -593,18 +609,42 @@ function extractStintsFromWikitext(wikitext) {
   return stints;
 }
 
+/**
+ * DENBORALDIEN GAINJARTZE KALKULATZAILEA (Season Overlap vs Calendar Year):
+ * - KLUBETAN: Denboraldiak udazkenetik udaberrira doaz (adib. 2003/04, 2004/05).
+ *   Beraz, Jokalari A klub batean 1996–2004 egon bazen (2003/04 denboraldiaren amaieran joan zen, 2004ko ekainean, adib. Luis Enrique)
+ *   eta Jokalari B klub horretan 2004–2021 egon bazen (2004/05 denboraldian hasi zen, 2004ko uztailean/urrian, adib. Lionel Messi),
+ *   endA === startB (2004 === 2004) udako erreleboa da eta EZ ZUTEN DENBORALDI BEREAN JOKATU!
+ *   Salbuespen bakarra klubetan: bietako batek urte bakarreko egonaldia badu (startA === endA edo startB === endB, adib. 2004–2004).
+ * - SELEKZIOETAN: Urte naturalaren arabera jokatzen da (Udako Eurokopa / Munduko Kopa / kanporaketak), beraz overlapStart <= overlapEnd baliozkoa da.
+ */
 function findStintsOverlap(stintsA, stintsB) {
   if (!stintsA?.length || !stintsB?.length) return null;
   const matches = [];
   for (const [teamA, startA, endA] of stintsA) {
     for (const [teamB, startB, endB] of stintsB) {
       if (teamA.toLowerCase() === teamB.toLowerCase()) {
+        const isNationalTeam = /selekzioa|selection|national/i.test(teamA);
         const overlapStart = Math.max(startA, startB);
         const overlapEnd = Math.min(endA, endB);
-        if (overlapStart <= overlapEnd) {
-          const periodStr = overlapStart === overlapEnd ? `${overlapStart}` : `${overlapStart}–${overlapEnd}`;
-          matches.push({ team: teamA, period: periodStr, start: overlapStart, end: overlapEnd });
+
+        if (overlapStart > overlapEnd) continue;
+
+        // Klub bat bada eta urte bakarrean ukitzen badira (overlapStart === overlapEnd),
+        // begiratu ea udako erreleboa den (bata joan denboraldi amaieran eta bestea iritsi hurrengo denboraldi hasieran):
+        if (!isNationalTeam && overlapStart === overlapEnd) {
+          const isMultiYearA = endA > startA;
+          const isMultiYearB = endB > startB;
+          const isSummerHandoff =
+            (isMultiYearA && isMultiYearB) && (endA === startB || endB === startA);
+          if (isSummerHandoff) {
+            // Adib: Luis Enrique (1996-2004) eta Messi (2004-2021) -> Ez zuten denboraldi bera partekatu!
+            continue;
+          }
         }
+
+        const periodStr = overlapStart === overlapEnd ? `${overlapStart}` : `${overlapStart}–${overlapEnd}`;
+        matches.push({ team: teamA, period: periodStr, start: overlapStart, end: overlapEnd });
       }
     }
   }
@@ -1051,6 +1091,16 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
       parsed.steps[i].period = mathOverlap.period;
       if (wasInvalidByAi || !parsed.steps[i].explanation || /ez ziren|ez dute/i.test(parsed.steps[i].explanation)) {
         parsed.steps[i].explanation = `${nameA} eta ${nameB} taldekide izan ziren: ${mathOverlap.teams} (${mathOverlap.period}).`;
+      }
+    } else if (pA?.stints?.length > 0 && pB?.stints?.length > 0) {
+      // Bi jokalarien ibilbideak baditugu eta algoritmo matematikoak EZ badu denboraldi gainjartzerik aurkitu
+      // (adib. Luis Enrique 1996-2004 eta Messi 2004-2021 -> udako erreleboa, ez zuten denboraldi berean jokatu),
+      // DERRIGORREZ valid = false ezarri (nahiz eta AA-k 2004 urteagatik baietz esan)!
+      parsed.steps[i].valid = false;
+      parsed.steps[i].teams = 'Ez ziren taldekide izan';
+      parsed.steps[i].period = '';
+      if (!parsed.steps[i].explanation || /partaide izan ziren|lotura baliozkoa da|taldekide izan ziren/i.test(parsed.steps[i].explanation)) {
+        parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren denboraldi berean klub edo selekzio berean aritu (urte berean bata joan eta bestea iritsi bazen ere, ez zuten denboraldia partekatu).`;
       }
     } else if (!parsed.steps[i].explanation) {
       parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean aritu.`;

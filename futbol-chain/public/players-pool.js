@@ -88,7 +88,7 @@ export const TIER_2_KNOWN_STARTERS = [
   'Alexander Isak', 'Bruno Guimarães', 'Sandro Tonali', 'Kieran Trippier',
   'Fabian Schär', 'Joelinton', 'Ollie Watkins', 'Emiliano Martínez',
   'Youri Tielemans', 'John McGinn', 'Pau Torres', 'Lucas Digne',
-  'James Maddison', 'Cristian Romero', 'Pedro Porro', 'Dejan Kulusevski',
+  'James Maddison', 'Cuti Romero', 'Pedro Porro', 'Dejan Kulusevski',
   'Richarlison', 'Dominic Solanke', 'Cody Gakpo', 'Diogo Jota',
   'Ibrahima Konaté', 'Andy Robertson', 'Dominik Szoboszlai', 'Ryan Gravenberch',
   'Ben White', 'Gabriel Magalhães', 'Jurriën Timber', 'Thomas Partey',
