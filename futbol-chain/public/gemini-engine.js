@@ -192,7 +192,7 @@ const VERIFIED_PLAYERS_DB = {
   'Rodri Hernández': [['Villarreal CF', 2015, 2018], ['Atlético de Madrid', 2018, 2019], ['Manchester City', 2019, 2026], ['FC Barcelona', 2026, 2026], ['Espainiako Selekzioa', 2018, 2026]],
   'Mikel Merino': [['Borussia Dortmund', 2016, 2017], ['Newcastle United', 2017, 2018], ['Real Sociedad', 2018, 2024], ['Arsenal FC', 2024, 2026], ['Espainiako Selekzioa', 2020, 2026]],
   'Takefusa Kubo': [['Real Mallorca', 2019, 2020], ['Villarreal CF', 2020, 2021], ['Real Sociedad', 2022, 2026], ['Japoniako Selekzioa', 2019, 2026]],
-  'Iñaki Williams': [['Athletic Club', 2014, 2026], ['Espainiako Selekzioa', 2016, 2016], ['Ghanako Selekzioa', 2022, 2026]],
+  'Iñaki Williams': [['Athletic Club', 2014, 2026], ['Ghanako Selekzioa', 2022, 2026]],
   'Unai Simón': [['Athletic Club', 2018, 2026], ['Espainiako Selekzioa', 2020, 2026]],
   'Álex Remiro': [['Athletic Club', 2016, 2019], ['Real Sociedad', 2019, 2026], ['Espainiako Selekzioa', 2023, 2026]],
   'Martin Ødegaard': [['Real Madrid', 2015, 2021], ['Real Sociedad', 2019, 2020], ['Arsenal FC', 2021, 2026], ['Norvegiako Selekzioa', 2014, 2026]],
@@ -229,16 +229,18 @@ const VERIFIED_PLAYERS_DB = {
   'Óscar de Marcos': [['Deportivo Alavés', 2008, 2009], ['Athletic Club', 2009, 2025]],
   'Iker Muniain': [['Athletic Club', 2009, 2024], ['San Lorenzo', 2024, 2026], ['Espainiako Selekzioa', 2012, 2019]],
   'Ander Herrera': [['Real Zaragoza', 2009, 2011], ['Athletic Club', 2011, 2014], ['Manchester United', 2014, 2019], ['Paris Saint-Germain', 2019, 2022], ['Athletic Club', 2022, 2025], ['Boca Juniors', 2025, 2026], ['Espainiako Selekzioa', 2016, 2017]],
-  'Raúl García': [['CA Osasuna', 2004, 2007], ['Atlético de Madrid', 2007, 2011], ['CA Osasuna', 2011, 2012], ['Atlético de Madrid', 2012, 2015], ['Athletic Club', 2015, 2024], ['Espainiako Selekzioa', 2014, 2014]],
+  'Raúl García': [['CA Osasuna', 2004, 2007], ['Atlético de Madrid', 2007, 2011], ['CA Osasuna', 2011, 2012], ['Atlético de Madrid', 2012, 2015], ['Athletic Club', 2015, 2024]],
   'Yuri Berchiche': [['Real Sociedad', 2014, 2017], ['Paris Saint-Germain', 2017, 2018], ['Athletic Club', 2018, 2026]],
   'Iñigo Martínez': [['Real Sociedad', 2011, 2018], ['Athletic Club', 2018, 2023], ['FC Barcelona', 2023, 2026], ['Espainiako Selekzioa', 2013, 2023]],
   'Oihan Sancet': [['Athletic Club', 2019, 2026], ['Espainiako Selekzioa', 2023, 2026]],
   'Dani Vivian': [['Athletic Club', 2021, 2026], ['Espainiako Selekzioa', 2024, 2026]],
   'Gorka Guruzeta': [['Athletic Club', 2018, 2019], ['Athletic Club', 2022, 2026]],
   'Martín Zubimendi': [['Real Sociedad', 2019, 2026], ['Espainiako Selekzioa', 2021, 2026]],
-  'Brais Méndez': [['Celta de Vigo', 2017, 2022], ['Real Sociedad', 2022, 2026], ['Espainiako Selekzioa', 2018, 2024]],
+  'Brais Méndez': [['Celta de Vigo', 2017, 2022], ['Real Sociedad', 2022, 2026]],
   'Robin Le Normand': [['Real Sociedad', 2018, 2024], ['Atlético de Madrid', 2024, 2026], ['Espainiako Selekzioa', 2023, 2026]],
-  'Asier Illarramendi': [['Real Sociedad', 2010, 2013], ['Real Madrid', 2013, 2015], ['Real Sociedad', 2015, 2023], ['FC Dallas', 2023, 2025], ['Espainiako Selekzioa', 2017, 2017]],
+  'Asier Illarramendi': [['Real Sociedad', 2010, 2013], ['Real Madrid', 2013, 2015], ['Real Sociedad', 2015, 2023], ['FC Dallas', 2023, 2025]],
+  'Thomas Partey': [['Atlético de Madrid', 2015, 2020], ['Arsenal FC', 2020, 2025], ['Ghanako Selekzioa', 2016, 2026]],
+  'Gabriel Martinelli': [['Arsenal FC', 2019, 2026], ['Brasilgo Selekzioa', 2022, 2026]],
   'Nacho Monreal': [['CA Osasuna', 2006, 2011], ['Málaga CF', 2011, 2013], ['Arsenal FC', 2013, 2019], ['Real Sociedad', 2019, 2022], ['Espainiako Selekzioa', 2009, 2018]],
   'César Azpilicueta': [['CA Osasuna', 2007, 2010], ['Olympique de Marseille', 2010, 2012], ['Chelsea FC', 2012, 2023], ['Atlético de Madrid', 2023, 2025], ['Espainiako Selekzioa', 2013, 2022]],
   'Javi Martínez': [['CA Osasuna', 2005, 2006], ['Athletic Club', 2006, 2012], ['Bayern Munich', 2012, 2021], ['Espainiako Selekzioa', 2010, 2014]],
@@ -558,16 +560,33 @@ function extractStintsFromWikitext(wikitext) {
     }
   }
 
-  // Selekzio nazionalak: "nationalteam1..15" (edo "national_team1..15" azpimarra kenduta)
+  // Selekzio nazionalak: "nationalteam1..15"
+  // Baztertu lagunarteko partida bakarreko debutak (nationalcaps <= 2) eta selekzio-aldaketen aurreko lagunartekoak!
+  const seniorNationalEntries = [];
   for (let i = 1; i <= 15; i++) {
     const rawNat = fields[`nationalteam${i}`];
     const rawNyrs = fields[`nationalyears${i}`];
-    if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic|\bB\b/i.test(rawNat)) {
+    const rawCaps = fields[`nationalcaps${i}`];
+    if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic|\bB\b|Euskal|Catalonia|Catalunya/i.test(rawNat)) {
       const natTeam = normalizeTeamName(rawNat);
       const range = parseYearsRange(rawNyrs);
+      const capsNum = rawCaps ? parseInt(rawCaps.replace(/\D/g, ''), 10) : null;
       if (natTeam && range) {
-        stints.push([natTeam, range[0], range[1]]);
+        seniorNationalEntries.push({ natTeam, range, capsNum });
       }
+    }
+  }
+
+  // Jokalari batek bi selekzio absolutu baditu (adib. Iñaki Williams: Espainia 1 lagunarteko -> Ghana 20+ partida,
+  // edo Declan Rice: Irlanda 3 lagunarteko -> Ingalaterra), eta lehenengoak <= 3 partida baditu, lehenengoa lagunartekoa izan zen -> baztertu!
+  for (let idx = 0; idx < seniorNationalEntries.length; idx++) {
+    const entry = seniorNationalEntries[idx];
+    const isPreliminaryFriendlyOnly =
+      (seniorNationalEntries.length > 1 && idx < seniorNationalEntries.length - 1 && entry.capsNum !== null && entry.capsNum <= 3) ||
+      (entry.capsNum !== null && entry.capsNum <= 2 && entry.range[0] === entry.range[1]);
+
+    if (!isPreliminaryFriendlyOnly) {
+      stints.push([entry.natTeam, entry.range[0], entry.range[1]]);
     }
   }
 
