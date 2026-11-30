@@ -819,8 +819,11 @@ async function fetchLivePlayerContext(playerName) {
         const rawTitle = pageObj.title || '';
         const cleanTitle = rawTitle.replace(/\s*\(.*?\)\s*$/, '').trim();
 
-        // Bonus handia (+60) Wikipediako artikulu nagusiari (parentesirik ez duenari, adib. "Vitinha" [PSG] vs "Vitinha (footballer, born March 2000)" [Genoa],
-        // edo "Cristian Romero" [Cuti] vs "Cristian Romero (Paraguayan footballer)")!
+        // Wikipediako bilaketa-ordena errespetatu (1. emaitza beti da ospetsuena, adib. "Álvaro Odriozola" vs "Rodrigo Odriozola")!
+        // Eta EZ saritu 15 talde txikitan ibilitako jokalari ezezagun bat (Math.min(stints.length, 3)).
+        const hitIdx = candidateTitles.findIndex((t) => t.toLowerCase() === rawTitle.toLowerCase());
+        const searchRankBonus = hitIdx >= 0 ? (5 - hitIdx) * 18 : 0;
+
         const isPrimaryArticleWithoutParens = !/\(/.test(rawTitle);
         const isExactNameMatch = stripAccents(cleanTitle) === stripAccents(query);
 
@@ -834,11 +837,12 @@ async function fetchLivePlayerContext(playerName) {
           extract,
           stints,
           score:
-            (isPrimaryArticleWithoutParens ? 60 : 0) +
+            searchRankBonus +
+            (isPrimaryArticleWithoutParens ? 45 : 0) +
             (isExactNameMatch ? 30 : 0) +
             matchedQueryTokens * 25 +
-            stints.length * 8 +
-            (hasInfobox ? 15 : 0)
+            Math.min(stints.length, 3) * 10 +
+            (hasInfobox ? 20 : 0)
         };
         if (candidate.stints.length > 0 || hasInfobox) {
           validCandidates.push(candidate);
@@ -958,9 +962,16 @@ function autoResolveAmbiguousCandidatesInChain(chain) {
 export async function gatherChainLiveContext(chain) {
   try {
     const uniquePlayers = [...new Set(chain.map((p) => p.trim()).filter(Boolean))];
-    const results = await Promise.all(uniquePlayers.map((p) => fetchLivePlayerContext(p)));
+    await Promise.all(uniquePlayers.map((p) => fetchLivePlayerContext(p)));
+    // Desanbiguazioa exekutatu ETA ONDOREN eraiki liveContext testua benetako jokalari hautatuarekin!
     autoResolveAmbiguousCandidatesInChain(chain);
-    return results.join('\n\n');
+    const finalSummaries = uniquePlayers.map((p) => {
+      const entry = parsedStintsCache.get(p.toLowerCase());
+      if (!entry) return '';
+      const formattedStints = (entry.stints || []).map(([t, s, e]) => `${t} (${s}–${e})`).join(' ; ');
+      return `=== JOKALARIA: "${entry.canonicalName}" ===\nKLUBAK ETA SELEKZIOAK: ${formattedStints}`;
+    });
+    return finalSummaries.filter(Boolean).join('\n\n');
   } catch (_) {
     return '';
   }
