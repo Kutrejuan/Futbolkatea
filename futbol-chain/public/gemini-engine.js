@@ -214,6 +214,27 @@ const VERIFIED_PLAYERS_DB = {
   'Casemiro': [['Real Madrid', 2013, 2014], ['FC Porto', 2014, 2015], ['Real Madrid', 2015, 2022], ['Manchester United', 2022, 2026], ['Inter Miami', 2026, 2026], ['Brasilgo Selekzioa', 2011, 2026]],
   'Anthony Gordon': [['Everton FC', 2017, 2023], ['Newcastle United', 2023, 2026], ['FC Barcelona', 2026, 2026], ['Ingalaterrako Selekzioa', 2024, 2026]],
   'Gonçalo Guedes': [['SL Benfica', 2014, 2017], ['Paris Saint-Germain', 2017, 2018], ['Valencia CF', 2017, 2022], ['Wolverhampton Wanderers', 2022, 2025], ['SL Benfica', 2023, 2024], ['Villarreal CF', 2024, 2024], ['Real Sociedad', 2025, 2026], ['Portugalgo Selekzioa', 2015, 2026]],
+  'Marc-André ter Stegen': [['Borussia Mönchengladbach', 2010, 2014], ['FC Barcelona', 2014, 2026], ['Alemaniako Selekzioa', 2012, 2026]],
+  'Aymeric Laporte': [['Athletic Club', 2012, 2018], ['Manchester City', 2018, 2023], ['Al-Nassr', 2023, 2026], ['Espainiako Selekzioa', 2021, 2026]],
+  'Óscar de Marcos': [['Deportivo Alavés', 2008, 2009], ['Athletic Club', 2009, 2025]],
+  'Iker Muniain': [['Athletic Club', 2009, 2024], ['San Lorenzo', 2024, 2026], ['Espainiako Selekzioa', 2012, 2019]],
+  'Ander Herrera': [['Real Zaragoza', 2009, 2011], ['Athletic Club', 2011, 2014], ['Manchester United', 2014, 2019], ['Paris Saint-Germain', 2019, 2022], ['Athletic Club', 2022, 2025], ['Boca Juniors', 2025, 2026], ['Espainiako Selekzioa', 2016, 2017]],
+  'Raúl García': [['CA Osasuna', 2004, 2007], ['Atlético de Madrid', 2007, 2011], ['CA Osasuna', 2011, 2012], ['Atlético de Madrid', 2012, 2015], ['Athletic Club', 2015, 2024], ['Espainiako Selekzioa', 2014, 2014]],
+  'Yuri Berchiche': [['Real Sociedad', 2014, 2017], ['Paris Saint-Germain', 2017, 2018], ['Athletic Club', 2018, 2026]],
+  'Iñigo Martínez': [['Real Sociedad', 2011, 2018], ['Athletic Club', 2018, 2023], ['FC Barcelona', 2023, 2026], ['Espainiako Selekzioa', 2013, 2023]],
+  'Oihan Sancet': [['Athletic Club', 2019, 2026], ['Espainiako Selekzioa', 2023, 2026]],
+  'Dani Vivian': [['Athletic Club', 2021, 2026], ['Espainiako Selekzioa', 2024, 2026]],
+  'Gorka Guruzeta': [['Athletic Club', 2018, 2019], ['Athletic Club', 2022, 2026]],
+  'Martín Zubimendi': [['Real Sociedad', 2019, 2026], ['Espainiako Selekzioa', 2021, 2026]],
+  'Brais Méndez': [['Celta de Vigo', 2017, 2022], ['Real Sociedad', 2022, 2026], ['Espainiako Selekzioa', 2018, 2024]],
+  'Robin Le Normand': [['Real Sociedad', 2018, 2024], ['Atlético de Madrid', 2024, 2026], ['Espainiako Selekzioa', 2023, 2026]],
+  'Asier Illarramendi': [['Real Sociedad', 2010, 2013], ['Real Madrid', 2013, 2015], ['Real Sociedad', 2015, 2023], ['FC Dallas', 2023, 2025], ['Espainiako Selekzioa', 2017, 2017]],
+  'Nacho Monreal': [['CA Osasuna', 2006, 2011], ['Málaga CF', 2011, 2013], ['Arsenal FC', 2013, 2019], ['Real Sociedad', 2019, 2022], ['Espainiako Selekzioa', 2009, 2018]],
+  'César Azpilicueta': [['CA Osasuna', 2007, 2010], ['Olympique de Marseille', 2010, 2012], ['Chelsea FC', 2012, 2023], ['Atlético de Madrid', 2023, 2025], ['Espainiako Selekzioa', 2013, 2022]],
+  'Javi Martínez': [['CA Osasuna', 2005, 2006], ['Athletic Club', 2006, 2012], ['Bayern Munich', 2012, 2021], ['Espainiako Selekzioa', 2010, 2014]],
+  'Fernando Llorente': [['Athletic Club', 2005, 2013], ['Juventus', 2013, 2015], ['Sevilla FC', 2015, 2016], ['Swansea City', 2016, 2017], ['Tottenham Hotspur', 2017, 2019], ['SSC Napoli', 2019, 2021], ['Udinese', 2021, 2021], ['SD Eibar', 2021, 2022], ['Espainiako Selekzioa', 2008, 2013]],
+  'Kepa Arrizabalaga': [['Athletic Club', 2016, 2018], ['Chelsea FC', 2018, 2023], ['Real Madrid', 2023, 2024], ['AFC Bournemouth', 2024, 2026], ['Espainiako Selekzioa', 2017, 2023]],
+  'Dejan Kulusevski': [['Atalanta', 2019, 2019], ['Parma', 2019, 2020], ['Juventus', 2020, 2022], ['Tottenham Hotspur', 2022, 2026], ['Suediako Selekzioa', 2019, 2026]],
 
   // === POOL CLASSIC 2000S ===
   'Andrés Iniesta': [['FC Barcelona', 2002, 2018], ['Espainiako Selekzioa', 2006, 2018]],
@@ -565,6 +586,17 @@ function computeVerifiedShortestPathBFS(startName, startStints, endName, endStin
   return null;
 }
 
+function titleMatchesQuery(wikiTitle, queryName) {
+  if (!wikiTitle || !queryName) return false;
+  const tNorm = stripAccents(wikiTitle);
+  const qNorm = stripAccents(queryName);
+  if (tNorm.includes(qNorm) || qNorm.includes(tNorm)) return true;
+  // Begiratu ea erabiltzaileak idatzitako hitz nagusietako bat (gutxienez 3 hizkikoa) tituluan dagoen
+  const qTokens = qNorm.split(/\s+/).filter((w) => w.length >= 3 && !['de', 'del', 'van', 'von', 'el'].includes(w));
+  if (qTokens.length === 0) return false;
+  return qTokens.every((tok) => tNorm.includes(tok));
+}
+
 async function fetchLivePlayerContext(playerName) {
   const cleanName = playerName.trim();
   const cacheKey = cleanName.toLowerCase();
@@ -576,17 +608,22 @@ async function fetchLivePlayerContext(playerName) {
 
   const fetchWikiLang = async (lang, query) => {
     try {
+      // Hizkuntzaren araberako bilaketa-hitza ("footballer" EN-en, "futbolista" ES-en)
+      // Horrela ES Wikipediak ez du "Gianluigi Buffon" itzuliko "ter stegen footballer" bilatzean!
+      const suffix = lang === 'es' ? 'futbolista' : 'footballer';
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-        query + ' footballer'
-      )}&srlimit=1&format=json&origin=*`;
+        query + ' ' + suffix
+      )}&srlimit=3&format=json&origin=*`;
       const sRes = await fetch(searchUrl);
       if (!sRes.ok) return null;
       const sData = await sRes.json();
-      const topHit = sData?.query?.search?.[0];
-      if (!topHit) return null;
+      const hits = sData?.query?.search || [];
+      // Aukeratu erabiltzailearen bilaketarekin benetan bat datorren lehen artikulua
+      const bestHit = hits.find((h) => titleMatchesQuery(h.title, query)) || hits[0];
+      if (!bestHit || !titleMatchesQuery(bestHit.title, query)) return null;
 
       const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
-        topHit.title
+        bestHit.title
       )}&format=json&origin=*`;
       const pRes = await fetch(pageUrl);
       if (!pRes.ok) return null;
@@ -595,12 +632,12 @@ async function fetchLivePlayerContext(playerName) {
       const pageObj = Object.values(pages)[0];
       if (!pageObj) return null;
 
-      const extract = (pageObj.extract || '').slice(0, 600);
+      const extract = (pageObj.extract || '').slice(0, 750);
       const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
       const stints = extractStintsFromWikitext(rawWikitext, extract);
 
       return {
-        title: topHit.title.replace(/\s*\(.*?\)\s*$/, ''),
+        title: bestHit.title.replace(/\s*\(.*?\)\s*$/, ''),
         extract,
         stints
       };
@@ -614,14 +651,12 @@ async function fetchLivePlayerContext(playerName) {
     fetchWikiLang('es', cleanName)
   ]);
 
-  // Sartu baita ere Wikipediako tituluaren bidezko DB bilaketa (adib. erabiltzaileak "havertz" bakarrik idatzi badu -> "Kai Havertz")
+  // SOILIK onartu Wikipediako tituluaren bidezko DB lotura baldin eta titulua erabiltzailearen izenarekin bat badator!
   const wikiTitleMatchKey =
     dbMatchKey ||
-    (enData?.title ? findPlayerInVerifiedDb(enData.title) : null) ||
-    (esData?.title ? findPlayerInVerifiedDb(esData.title) : null);
+    (enData?.title && titleMatchesQuery(enData.title, cleanName) ? findPlayerInVerifiedDb(enData.title) : null) ||
+    (esData?.title && titleMatchesQuery(esData.title, cleanName) ? findPlayerInVerifiedDb(esData.title) : null);
 
-  // Ziurtatu azken jokalaria aurkitutakoan, soilik JOKALARI gisa izandako etapak direla:
-  // Jokalaria gure VERIFIED_PLAYERS_DB-n badago, bere DBko etapak SOILIK erabili (entrenatzaile etapak %100 baztertzeko!)
   const canonicalName = wikiTitleMatchKey || enData?.title || esData?.title || cleanName;
   const combinedStints = wikiTitleMatchKey
     ? [...VERIFIED_PLAYERS_DB[wikiTitleMatchKey]]
