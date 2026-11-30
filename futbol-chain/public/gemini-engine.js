@@ -816,17 +816,29 @@ async function fetchLivePlayerContext(playerName) {
         const stints = extractStintsFromWikitext(rawWikitext);
         const hasInfobox = /infobox football biography|ficha de deportista/i.test(rawWikitext);
 
-        // Begiratu ea query-ko hitz guztiak artikuluaren izen osoan (full_name / extract) agertzen diren,
-        // horrela "Nacho (footballer, born 1990)" (José Ignacio Fernández Iglesias) lehenesten du beste "Nacho" batzuen aurretik!
+        const rawTitle = pageObj.title || '';
+        const cleanTitle = rawTitle.replace(/\s*\(.*?\)\s*$/, '').trim();
+
+        // Bonus handia (+60) Wikipediako artikulu nagusiari (parentesirik ez duenari, adib. "Vitinha" [PSG] vs "Vitinha (footballer, born March 2000)" [Genoa],
+        // edo "Cristian Romero" [Cuti] vs "Cristian Romero (Paraguayan footballer)")!
+        const isPrimaryArticleWithoutParens = !/\(/.test(rawTitle);
+        const isExactNameMatch = stripAccents(cleanTitle) === stripAccents(query);
+
         const qTokens = stripAccents(query).split(/\s+/).filter((w) => w.length >= 3);
-        const fullTextNorm = stripAccents((pageObj.title || '') + ' ' + extract + ' ' + rawWikitext.slice(0, 800));
+        const fullTextNorm = stripAccents(rawTitle + ' ' + extract + ' ' + rawWikitext.slice(0, 800));
         const matchedQueryTokens = qTokens.filter((tok) => fullTextNorm.includes(tok)).length;
 
         const candidate = {
-          title: (pageObj.title || '').replace(/\s*\(.*?\)\s*$/, ''),
+          rawTitle,
+          title: cleanTitle,
           extract,
           stints,
-          score: matchedQueryTokens * 25 + stints.length * 10 + (hasInfobox ? 15 : 0)
+          score:
+            (isPrimaryArticleWithoutParens ? 60 : 0) +
+            (isExactNameMatch ? 30 : 0) +
+            matchedQueryTokens * 25 +
+            stints.length * 8 +
+            (hasInfobox ? 15 : 0)
         };
         if (candidate.stints.length > 0 || hasInfobox) {
           validCandidates.push(candidate);
@@ -860,18 +872,28 @@ async function fetchLivePlayerContext(playerName) {
     ? [...VERIFIED_PLAYERS_DB[wikiTitleMatchKey]]
     : [...(enData?.stints || []), ...(esData?.stints || [])];
 
-  // Abizen berbera duten hautagai guztiak gorde ("Williams" -> Nico Williams + Iñaki Williams, etab.)
-  // horrela "Pro-Jugador" desanbiguazioak katea baliozko egiten duen anaia/izenkidea aukeratzen du automatikoki!
+  // Gorde izenkide GUZTIAK alternateProfiles-en (rawTitle desberdina badute, nahiz eta cleanTitle berbera izan, adib. bi "Vitinha"-k!)
   const alternateProfiles = [];
   for (const dbKey of dbMatches) {
     alternateProfiles.push({
+      rawId: `db:${dbKey}`,
       canonicalName: dbKey,
       stints: [...VERIFIED_PLAYERS_DB[dbKey]]
     });
   }
   for (const cand of enData?.allCandidates || []) {
-    if (cand.stints?.length && !alternateProfiles.some((p) => p.canonicalName === cand.title)) {
+    if (cand.stints?.length && !alternateProfiles.some((p) => p.rawId === `en:${cand.rawTitle}`)) {
       alternateProfiles.push({
+        rawId: `en:${cand.rawTitle}`,
+        canonicalName: cand.title,
+        stints: cand.stints
+      });
+    }
+  }
+  for (const cand of esData?.allCandidates || []) {
+    if (cand.stints?.length && !alternateProfiles.some((p) => p.rawId === `es:${cand.rawTitle}`)) {
+      alternateProfiles.push({
+        rawId: `es:${cand.rawTitle}`,
         canonicalName: cand.title,
         stints: cand.stints
       });
@@ -926,7 +948,7 @@ function autoResolveAmbiguousCandidatesInChain(chain) {
       }
     }
 
-    if (bestConnections > 0 && bestAlt.canonicalName !== entry.canonicalName) {
+    if (bestConnections > 0) {
       entry.canonicalName = bestAlt.canonicalName;
       entry.stints = bestAlt.stints;
     }
