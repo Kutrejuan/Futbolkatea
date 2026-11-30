@@ -593,15 +593,40 @@ function computeVerifiedShortestPathBFS(startName, startStints, endName, endStin
   return null;
 }
 
+function levenshteinDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
 function titleMatchesQuery(wikiTitle, queryName) {
   if (!wikiTitle || !queryName) return false;
   const tNorm = stripAccents(wikiTitle);
   const qNorm = stripAccents(queryName);
   if (tNorm.includes(qNorm) || qNorm.includes(tNorm)) return true;
-  // Begiratu ea erabiltzaileak idatzitako hitz nagusietako bat (gutxienez 3 hizkikoa) tituluan dagoen
+
   const qTokens = qNorm.split(/\s+/).filter((w) => w.length >= 3 && !['de', 'del', 'van', 'von', 'el'].includes(w));
+  const tTokens = tNorm.split(/\s+/).filter((w) => w.length >= 3);
   if (qTokens.length === 0) return false;
-  return qTokens.every((tok) => tNorm.includes(tok));
+
+  // Onartu transliterazio/ortografia aldaera txikiak (adib. "tsygankov" vs "tsyhankov", "kvaratskhelia", etab.)
+  return qTokens.every((qTok) =>
+    tTokens.some(
+      (tTok) =>
+        tTok.includes(qTok) ||
+        qTok.includes(tTok) ||
+        (qTok.length >= 5 && tTok.length >= 5 && levenshteinDistance(qTok, tTok) <= 2)
+    )
+  );
 }
 
 async function fetchLivePlayerContext(playerName) {
@@ -615,41 +640,50 @@ async function fetchLivePlayerContext(playerName) {
 
   const fetchWikiLang = async (lang, query) => {
     try {
-      // Hizkuntzaren araberako bilaketa-hitza ("footballer" EN-en, "futbolista" ES-en)
-      // Horrela ES Wikipediak ez du "Gianluigi Buffon" itzuliko "ter stegen footballer" bilatzean!
       const suffix = lang === 'es' ? 'futbolista' : 'footballer';
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         query + ' ' + suffix
-      )}&srlimit=3&format=json&origin=*`;
+      )}&srlimit=5&format=json&origin=*`;
       const sRes = await fetch(searchUrl);
       if (!sRes.ok) return null;
       const sData = await sRes.json();
-      const hits = sData?.query?.search || [];
-      // Aukeratu erabiltzailearen bilaketarekin benetan bat datorren lehen artikulua
-      const bestHit = hits.find((h) => titleMatchesQuery(h.title, query)) || hits[0];
-      if (!bestHit || !titleMatchesQuery(bestHit.title, query)) return null;
+      const hits = (sData?.query?.search || []).filter((h) => titleMatchesQuery(h.title, query));
+      if (hits.length === 0) return null;
 
-      // &redirects=1 DERRIGORREZKOA da Wikipediak berbideratzeak (redirects) automatikoki jarrai ditzan
-      // eta Infobox osoa (clubs1..20, nationalyears1..15) itzul dezan!
+      // Deskargatu lehen 3 hautagaiak aldi berean: horrela lehenengoa abizen-orri bat bada
+      // (adib. "Tsygankov" desanbiguazio orria, Infobox gabea), benetako futbolariaren Infobox-a duena
+      // (adib. "Viktor Tsyhankov") aukeratzen du!
+      const candidateTitles = hits.slice(0, 3).map((h) => h.title);
       const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&redirects=1&prop=extracts|revisions&exintro=1&explaintext=1&rvprop=content&rvsection=0&titles=${encodeURIComponent(
-        bestHit.title
+        candidateTitles.join('|')
       )}&format=json&origin=*`;
       const pRes = await fetch(pageUrl);
       if (!pRes.ok) return null;
       const pData = await pRes.json();
-      const pages = pData?.query?.pages || {};
-      const pageObj = Object.values(pages)[0];
-      if (!pageObj) return null;
+      const pages = Object.values(pData?.query?.pages || {});
+      if (pages.length === 0) return null;
 
-      const extract = (pageObj.extract || '').slice(0, 750);
-      const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
-      const stints = extractStintsFromWikitext(rawWikitext);
+      let bestCandidate = null;
 
-      return {
-        title: bestHit.title.replace(/\s*\(.*?\)\s*$/, ''),
-        extract,
-        stints
-      };
+      for (const pageObj of pages) {
+        const rawWikitext = pageObj?.revisions?.[0]?.['*'] || '';
+        const extract = (pageObj.extract || '').slice(0, 750);
+        const stints = extractStintsFromWikitext(rawWikitext);
+        const hasInfobox = /infobox football biography|ficha de deportista/i.test(rawWikitext);
+
+        const candidate = {
+          title: (pageObj.title || '').replace(/\s*\(.*?\)\s*$/, ''),
+          extract,
+          stints,
+          score: stints.length * 10 + (hasInfobox ? 5 : 0)
+        };
+
+        if (!bestCandidate || candidate.score > bestCandidate.score) {
+          bestCandidate = candidate;
+        }
+      }
+
+      return bestCandidate;
     } catch (_) {
       return null;
     }
