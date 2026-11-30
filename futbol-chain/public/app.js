@@ -399,7 +399,8 @@ function applyChallenge(challenge) {
   startPlayerInput.value = challenge.start;
   endPlayerInput.value = challenge.end;
   state.intermediateSteps = [''];
-  challengeDescription.textContent = `🎯 ${challenge.hint}`;
+  const emojiPrefix = challenge.hint && /^[🎯🔥🟢🟡🟠🔴]/.test(challenge.hint.trim()) ? '' : '🎯 ';
+  challengeDescription.textContent = `${emojiPrefix}${challenge.hint}`;
   resultSection.classList.add('hidden');
   renderIntermediateSteps();
 }

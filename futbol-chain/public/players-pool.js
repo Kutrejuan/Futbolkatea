@@ -135,7 +135,7 @@ export const TIER_3_LALIGA_AND_EURO_CLUBS = [
   'Borja Mayoral', 'Carles Aleñá', 'Omar Alderete', 'Juan Iglesias',
   'Toni Martínez', 'Antonio Sivera', 'Jon Guridi', 'Ander Guevara',
   'Carlos Vicente', 'Nahuel Tenaglia', 'Abdel Abqar', 'Kike García',
-  'Luis Rioja', 'Stoichkov (Juan Diego Molina)', 'Joan Jordán', 'Manu Sánchez',
+  'Luis Rioja', 'Tomás Conechny', 'Joan Jordán', 'Manu Sánchez',
   'Ante Budimir', 'Sergio Herrera', 'Aimar Oroz', 'Jon Moncayola',
   'Rubén García', 'Moi Gómez', 'Alejandro Catena', 'David García',
   'Bryan Zaragoza', 'Lucas Torró', 'Jesús Areso', 'Juan Cruz',
@@ -178,7 +178,7 @@ export const TIER_3_LALIGA_AND_EURO_CLUBS = [
   'Ángel Di María', 'Nicolás Otamendi', 'Orkun Kökçü', 'Kerem Aktürkoğlu',
   'Vangelis Pavlidis', 'Florentino Luís', 'António Silva', 'Anatoliy Trubin',
   'Renato Sanches', 'Fredrik Aursnes', 'Diogo Costa', 'Wenderson Galeno',
-  'Samu Omorodion', 'Pepê (Eduardo Gabriel Aquino)', 'Alan Varela', 'Stephen Eustáquio',
+  'Samu Omorodion', 'Otávio Monteiro', 'Alan Varela', 'Stephen Eustáquio',
   'Nico González', 'Fábio Vieira', 'Iván Marcano', 'João Moutinho',
   'Ricardo Horta', 'Bruma', 'Pizzi', 'Mehdi Taremi',
 
@@ -187,13 +187,13 @@ export const TIER_3_LALIGA_AND_EURO_CLUBS = [
   'James Tavernier', 'Jack Butland', 'Cyriel Dessers', 'Vaclav Černý',
   'Mauro Icardi', 'Dries Mertens', 'Fernando Muslera', 'Davinson Sánchez',
   'Lucas Torreira', 'Hakim Ziyech', 'Michy Batshuayi', 'Edin Džeko',
-  'Dušan Tadić', 'Fred (Frederico Rodrigues)', 'Sofyan Amrabat', 'Youssef En-Nesyri',
+  'Dušan Tadić', 'Sebastian Szymański', 'Sofyan Amrabat', 'Youssef En-Nesyri',
   'Allan Saint-Maximin', 'Çağlar Söyüncü', 'Dominik Livaković', 'Cengiz Ünder',
   'Simon Mignolet', 'Hans Vanaken', 'Taras Stepanenko', 'Mykola Matviyenko',
 
   // 90/2000ko Klasiko Zailagoak
   'Joseba Etxeberria', 'Julen Guerrero', 'Nihat Kahveci', 'Darko Kovačević',
-  'Valerón (Juan Carlos Valerón)', 'Djalminha', 'Roy Makaay', 'Diego Tristán',
+  'Juan Carlos Valerón', 'Djalminha', 'Roy Makaay', 'Diego Tristán',
   'Mauro Silva', 'Fran González', 'Gaizka Mendieta', 'Claudio López',
   'Santiago Cañizares', 'Amedeo Carboni', 'Rubén Baraja', 'Vicente Rodríguez',
   'David Albelda', 'Pablo Aimar', 'Roberto Ayala', 'kily González',
