@@ -1,10 +1,10 @@
-import { callGeminiVerification } from './gemini-engine.js?v=27';
+import { callGeminiVerification } from './gemini-engine.js?v=28';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
   TIER_3_LALIGA_AND_EURO_CLUBS,
   TIER_4_LEGENDS
-} from './players-pool.js?v=20';
+} from './players-pool.js?v=28';
 
 // ============================================================================
 // SORGAILU DINAMIKOA: 560+ FUTBOLARI POPULARITATEAREN ETA LIGAREN ARABERA SAILKATUTA
@@ -609,6 +609,137 @@ async function handleVerifyChain() {
   }
 }
 
+// ============================================================================
+// 1-5 IZARREN PUNTUAZIO SISTEMA (ARCADE RATING)
+// ============================================================================
+const TYPICAL_GIANT_TEAMS = new Set([
+  'real madrid',
+  'fc barcelona',
+  'manchester city',
+  'manchester united',
+  'liverpool fc',
+  'chelsea fc',
+  'arsenal fc',
+  'bayern munich',
+  'paris saint-germain',
+  'juventus',
+  'ac milan',
+  'inter milan',
+  'espainiako selekzioa',
+  'frantziako selekzioa',
+  'brasilgo selekzioa',
+  'argentinako selekzioa',
+  'ingalaterrako selekzioa',
+  'alemaniako selekzioa',
+  'italiako selekzioa',
+  'portugalgo selekzioa',
+  'herbehereetako selekzioa'
+]);
+
+function normalizeSimple(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+const TIER1_NORMALIZED_SET = new Set(TIER_1_SUPERSTARS.map(normalizeSimple));
+
+function evaluateChainStarRating(result) {
+  const allValid = Boolean(result.allValid);
+  if (!allValid) {
+    return {
+      stars: 0,
+      rankTitle: 'KATE HAUTSIA (0/5)',
+      reason: 'Berrikusi gorriz markatutako katebegiak; jokalari horiek ez ziren taldekide izan.'
+    };
+  }
+
+  const steps = Array.isArray(result.steps) ? result.steps : [];
+  const userIntermediates = Math.max(0, steps.length - 1);
+
+  const optChain = result?.optimalPath?.chain;
+  const optIntermediates =
+    Array.isArray(optChain) && optChain.length >= 2
+      ? Math.max(0, optChain.length - 2)
+      : userIntermediates;
+
+  const extraStepsUsed = Math.max(0, userIntermediates - optIntermediates);
+
+  // Begiratu ea 5. izarra ("Gourmet / Ezohiko zubia") merezi duen biderik motzena lortzean:
+  // 1) Tarteko jokalariren bat EZ izatea TIER_1_SUPERSTARS-eko mega-izar tipikoa
+  // 2) EDO loturaren bat klub txikiago / beste liga bateko talde edo selekzio ez-erraldoi baten bidez egitea
+  // 3) EDO 0 katebegiko lotura zuzena asmatu izana
+  const fullChain = Array.isArray(result.correctedChain) ? result.correctedChain : [];
+  const middlePlayers = fullChain.slice(1, -1);
+
+  const nonTypicalPlayer = middlePlayers.find((p) => !TIER1_NORMALIZED_SET.has(normalizeSimple(p)));
+
+  let nonGiantTeamUsed = null;
+  for (const s of steps) {
+    const rawTeams = String(s.teams || '')
+      .split('/')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    for (const t of rawTeams) {
+      if (!TYPICAL_GIANT_TEAMS.has(t.toLowerCase())) {
+        nonGiantTeamUsed = t;
+        break;
+      }
+    }
+    if (nonGiantTeamUsed) break;
+  }
+
+  if (extraStepsUsed === 0) {
+    if (userIntermediates === 0) {
+      return {
+        stars: 5,
+        rankTitle: '🌟 MAISULANA! (5/5)',
+        reason: '5 Izar! Zuzenean taldekide izan zirela asmatu duzu inor tartean jarri gabe!'
+      };
+    }
+    if (nonTypicalPlayer || nonGiantTeamUsed) {
+      const gourmetDetail = nonTypicalPlayer
+        ? `${nonTypicalPlayer} ezohiko zubi gisa`
+        : `${nonGiantTeamUsed} talde/selekzioa`;
+      return {
+        stars: 5,
+        rankTitle: '🌟 MAISULANA! (5/5)',
+        reason: `5 Izar! Biderik motzena lortu duzu eta gainera kultuko konexioa erabili duzu (${gourmetDetail})!`
+      };
+    }
+    return {
+      stars: 4,
+      rankTitle: '🔥 BIDE OPTIMOA! (4/5)',
+      reason:
+        '4 Izar! Biderik motzena lortu duzu! (5. izarra lortzeko, erabili mega-izar tipiko bat ez den tarteko jokalari edo klub/selekzio txikiago bat).'
+    };
+  }
+
+  if (extraStepsUsed === 1) {
+    return {
+      stars: 3,
+      rankTitle: '👏 JOKALDI ONA! (3/5)',
+      reason: `3 Izar! Kate baliozkoa, biderik motzena baino katebegi 1 gehiago erabilita (optimoa: ${optIntermediates}).`
+    };
+  }
+
+  if (extraStepsUsed === 2) {
+    return {
+      stars: 2,
+      rankTitle: '👍 BALIOZKOA (2/5)',
+      reason: `2 Izar! Kate baliozkoa, biderik motzena baino 2 katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
+    };
+  }
+
+  return {
+    stars: 1,
+    rankTitle: '😅 OZTA-OZTA! (1/5)',
+    reason: `Izar 1! Helmugara iritsi zara, baina biderik motzena baino ${extraStepsUsed} katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
+  };
+}
+
 function renderVerificationResult(result) {
   resultSection.classList.remove('hidden');
 
@@ -617,19 +748,38 @@ function renderVerificationResult(result) {
   const verdictTitle = document.getElementById('verdictTitle');
   const verdictSubtitle = document.getElementById('verdictSubtitle');
   const stepsBreakdown = document.getElementById('stepsBreakdown');
+  const starsContainer = document.getElementById('starsContainer');
+  const starsRankBadge = document.getElementById('starsRankBadge');
 
   const allValid = Boolean(result.allValid);
   const totalSteps = Array.isArray(result.steps) ? result.steps.length : 0;
   const intermediateUsed = Math.max(0, totalSteps - 1);
 
-  verdictBanner.className = `verdict-banner ${allValid ? 'valid' : 'invalid'}`;
-  verdictIcon.textContent = allValid ? '🏆' : '🟨';
+  const rating = evaluateChainStarRating(result);
+  state.lastStarRating = rating;
+
+  verdictBanner.className = `verdict-banner ${allValid ? 'valid' : 'invalid'} ${
+    rating.stars === 5 ? 'five-stars' : ''
+  }`;
+  verdictIcon.textContent = rating.stars === 5 ? '👑' : allValid ? '🏆' : '🟨';
   verdictTitle.textContent = allValid
     ? `Kate Baliozkoa (${intermediateUsed === 1 ? 'tarteko katebegi 1' : `${intermediateUsed} tarteko katebegi`})!`
     : 'Falta jokaldian! Katea hautsi egin da';
-  verdictSubtitle.textContent = allValid
-    ? 'AA-ren VAR-ak talde edo selekzioetako kointzidentzia guztiak baieztatu ditu.'
-    : 'Berrikusi gorriz markatutako katebegiak; jokalari horiek ez ziren taldekide izan.';
+  verdictSubtitle.textContent = rating.reason;
+  starsRankBadge.textContent = rating.rankTitle;
+
+  // Marraztu 5 izarrak animazio mailakatuarekin
+  starsContainer.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const starEl = document.createElement('span');
+    const isEarned = i <= rating.stars;
+    starEl.className = `star ${isEarned ? 'earned' : ''}`;
+    starEl.textContent = '★';
+    if (isEarned) {
+      starEl.style.animationDelay = `${(i - 1) * 0.11}s`;
+    }
+    starsContainer.appendChild(starEl);
+  }
 
   stepsBreakdown.innerHTML = '';
   (result.steps || []).forEach((step) => {
@@ -723,12 +873,14 @@ function handleShareResult() {
   const end = endPlayerInput.value.trim();
   const emojis = steps.map((s) => (s.valid ? '🟢' : '🔴')).join('─');
   const intermediates = Math.max(0, steps.length - 1);
+  const starsCount = state.lastStarRating?.stars || 0;
+  const starsVisual = '⭐'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
   const statusText = state.lastResult.allValid
-    ? `Lotuta ${intermediates === 1 ? 'katebegi batean' : `${intermediates} katebegitan`}! 🏆`
-    : 'Kate hautsia ❌';
+    ? `${starsVisual} (${starsCount}/5)\nLotuta ${intermediates === 1 ? 'katebegi batean' : `${intermediates} katebegitan`}! 🏆`
+    : `${starsVisual} (0/5) Kate hautsia ❌`;
 
   const shareUrl = `${window.location.origin}${window.location.pathname}?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`;
-  const text = `⚽ FutbolKatea AA\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}\nUrrats gutxiagotan egin dezakezu?\n${shareUrl}`;
+  const text = `⚽ FutbolKatea AA\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}\n5 izar lortu ditzakezu?\n${shareUrl}`;
 
   copyOrShare(text, 'Emaitza arbelean kopiatu da WhatsApp-en itsasteko!');
 }

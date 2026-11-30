@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=28" />
 </head>
 <body>
   <div class="pitch-bg"></div>
@@ -159,14 +159,27 @@
     <!-- AI Epailearen Emaitzen Panela -->
     <section id="resultSection" class="result-panel card hidden">
       <div id="verdictBanner" class="verdict-banner">
-        <div class="verdict-icon" id="verdictIcon">🏆</div>
-        <div class="verdict-info">
-          <h2 id="verdictTitle">Kate Baliozkoa!</h2>
-          <p id="verdictSubtitle">Futbolari guztiak taldekide izan ziren ofizialki.</p>
+        <div class="verdict-top-row">
+          <div id="starsContainer" class="stars-container">
+            <span class="star">★</span>
+            <span class="star">★</span>
+            <span class="star">★</span>
+            <span class="star">★</span>
+            <span class="star">★</span>
+          </div>
+          <span id="starsRankBadge" class="stars-rank-badge">MAISULANA!</span>
         </div>
-        <button id="btnShareResult" class="btn-share-result" type="button">
-          📲 Partekatu Emaitza
-        </button>
+
+        <div class="verdict-main-row">
+          <div class="verdict-icon" id="verdictIcon">🏆</div>
+          <div class="verdict-info">
+            <h2 id="verdictTitle">Kate Baliozkoa!</h2>
+            <p id="verdictSubtitle">Futbolari guztiak taldekide izan ziren ofizialki.</p>
+          </div>
+          <button id="btnShareResult" class="btn-share-result" type="button">
+            📲 Partekatu Emaitza
+          </button>
+        </div>
       </div>
 
       <!-- Katebegiz katebegiko azterketa -->
@@ -214,10 +227,10 @@
             <strong>Erabili teklatua edo zure ahotsa 🎙️:</strong> Kutxetan idatzi edo mikrofonoa sakatu dezakezu. Ez kezkatu nabigatzaileak atzerriko abizen bat gaizki idazten badu (adib. <em>"chesni"</em> edo <em>"casiyas"</em>); AA Epaileak fonetikoki ezagutzen du futbolaria.
           </li>
           <li>
-            <strong>Erronka gehigarria:</strong> Amaieran, AA-k interneten bilatuko du zein zen <strong>katerik motzena</strong>, errekorra lortu duzun ikusteko.
+            <strong>Erronka gehigarria (1-5 Izar ⭐):</strong> Amaieran, AA-k zein zen <strong>katerik motzena</strong> erakutsiko dizu eta 1etik 5era bitarteko izarrak emango dizkizu: <strong>4 izar</strong> biderik motzena lortzeagatik, eta <strong>5 izar (Maisulana)</strong> biderik motzena ezohiko zubi-jokalari, klub txikiago edo selekzio berezi batekin lortzeagatik!
           </li>
         </ol>
-        <div class="rules-version">FutbolKatea AA — v1.27</div>
+        <div class="rules-version">FutbolKatea AA — v1.28</div>
       </div>
     </div>
   </div>
@@ -257,6 +270,6 @@
   <!-- Jakinarazpenen Toast-a -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=27"></script>
+  <script type="module" src="./app.js?v=28"></script>
 </body>
 </html>
