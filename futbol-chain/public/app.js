@@ -296,9 +296,23 @@ function setupEventListeners() {
       const targetInput = document.getElementById(btn.dataset.target);
       startSingleInputVoiceRecognition((transcript) => {
         targetInput.value = transcript;
+        updateCustomChallengeBanner();
       }, btn);
     });
   });
+
+  // Hasierako edo amaierako jokalaria eskuz aldatzean, titulua "PERTSONALIZATUA: X <-> Y" jarri
+  function updateCustomChallengeBanner() {
+    const startVal = startPlayerInput.value.trim() || '...';
+    const endVal = endPlayerInput.value.trim() || '...';
+    challengeDescription.textContent = `⚙️ PERTSONALIZATUA: ${startVal} ↔ ${endVal}`;
+    document.querySelectorAll('.challenge-menu-grid .btn-chip').forEach((b) => {
+      if (b.id !== 'btnShareChallenge') b.classList.remove('active');
+    });
+  }
+
+  startPlayerInput.addEventListener('input', updateCustomChallengeBanner);
+  endPlayerInput.addEventListener('input', updateCustomChallengeBanner);
 
   btnDictateFullChain.addEventListener('click', () => {
     if (state.isListeningFullChain) {
