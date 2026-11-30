@@ -696,7 +696,7 @@ function evaluateChainStarRating(result) {
       return {
         stars: 5,
         rankTitle: '🌟 MAISULANA! (5/5)',
-        reason: '5 Izar! Zuzenean taldekide izan zirela asmatu duzu inor tartean jarri gabe!'
+        reason: 'Zuzenean taldekide izan zirela asmatu duzu inor tartean jarri gabe!'
       };
     }
     if (nonTypicalPlayer || nonGiantTeamUsed) {
@@ -706,14 +706,14 @@ function evaluateChainStarRating(result) {
       return {
         stars: 5,
         rankTitle: '🌟 MAISULANA! (5/5)',
-        reason: `5 Izar! Biderik motzena lortu duzu eta gainera kultuko konexioa erabili duzu (${gourmetDetail})!`
+        reason: `Biderik motzena lortu duzu eta gainera kultuko konexioa erabili duzu (${gourmetDetail})!`
       };
     }
     return {
       stars: 4,
       rankTitle: '🔥 BIDE OPTIMOA! (4/5)',
       reason:
-        '4 Izar! Biderik motzena lortu duzu! (5. izarra lortzeko, erabili mega-izar tipiko bat ez den tarteko jokalari edo klub/selekzio txikiago bat).'
+        'Biderik motzena lortu duzu! (5. izarra lortzeko, erabili mega-izar tipiko bat ez den tarteko jokalari edo klub/selekzio txikiago bat).'
     };
   }
 
@@ -721,7 +721,7 @@ function evaluateChainStarRating(result) {
     return {
       stars: 3,
       rankTitle: '👏 JOKALDI ONA! (3/5)',
-      reason: `3 Izar! Kate baliozkoa, biderik motzena baino katebegi 1 gehiago erabilita (optimoa: ${optIntermediates}).`
+      reason: `Kate baliozkoa, biderik motzena baino katebegi 1 gehiago erabilita (optimoa: ${optIntermediates}).`
     };
   }
 
@@ -729,14 +729,14 @@ function evaluateChainStarRating(result) {
     return {
       stars: 2,
       rankTitle: '👍 BALIOZKOA (2/5)',
-      reason: `2 Izar! Kate baliozkoa, biderik motzena baino 2 katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
+      reason: `Kate baliozkoa, biderik motzena baino 2 katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
     };
   }
 
   return {
     stars: 1,
     rankTitle: '😅 OZTA-OZTA! (1/5)',
-    reason: `Izar 1! Helmugara iritsi zara, baina biderik motzena baino ${extraStepsUsed} katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
+    reason: `Helmugara iritsi zara, baina biderik motzena baino ${extraStepsUsed} katebegi gehiago erabilita (optimoa: ${optIntermediates}).`
   };
 }
 
@@ -752,8 +752,6 @@ function renderVerificationResult(result) {
   const starsRankBadge = document.getElementById('starsRankBadge');
 
   const allValid = Boolean(result.allValid);
-  const totalSteps = Array.isArray(result.steps) ? result.steps.length : 0;
-  const intermediateUsed = Math.max(0, totalSteps - 1);
 
   const rating = evaluateChainStarRating(result);
   state.lastStarRating = rating;
@@ -762,10 +760,9 @@ function renderVerificationResult(result) {
     rating.stars === 5 ? 'five-stars' : ''
   }`;
   verdictIcon.textContent = rating.stars === 5 ? '👑' : allValid ? '🏆' : '🟨';
-  verdictTitle.textContent = allValid
-    ? `Kate Baliozkoa (${intermediateUsed === 1 ? 'tarteko katebegi 1' : `${intermediateUsed} tarteko katebegi`})!`
-    : 'Falta jokaldian! Katea hautsi egin da';
-  verdictSubtitle.textContent = rating.reason;
+  verdictTitle.textContent = rating.reason;
+  verdictSubtitle.textContent = '';
+  verdictSubtitle.classList.add('hidden');
   starsRankBadge.textContent = rating.rankTitle;
 
   // Marraztu 5 izarrak animazio mailakatuarekin
