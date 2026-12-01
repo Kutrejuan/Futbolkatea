@@ -801,17 +801,19 @@ h1, h2, h3, .node-badge, .section-tag {
 
 .verdict-top-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 0.8rem;
+  justify-content: center;
+  text-align: center;
+  gap: 0.55rem;
+  padding-bottom: 0.85rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .stars-container {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
 }
 
@@ -850,10 +852,11 @@ h1, h2, h3, .node-badge, .section-tag {
 
 .verdict-main-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: center;
+  text-align: center;
+  gap: 0.9rem;
 }
 
 .verdict-icon {
@@ -865,8 +868,8 @@ h1, h2, h3, .node-badge, .section-tag {
 }
 
 .verdict-trophy-img {
-  width: 72px;
-  height: 72px;
+  width: 86px;
+  height: 86px;
   object-fit: contain;
   filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.35));
   animation: popStar 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
@@ -881,8 +884,9 @@ h1, h2, h3, .node-badge, .section-tag {
 }
 
 .verdict-info {
-  flex: 1;
-  min-width: 200px;
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
 }
 
 .verdict-info h2 {
@@ -931,6 +935,7 @@ h1, h2, h3, .node-badge, .section-tag {
   font-size: 1.05rem;
   margin-bottom: 0.85rem;
   color: var(--text-main);
+  text-align: center;
 }
 
 .steps-breakdown {
@@ -999,16 +1004,17 @@ h1, h2, h3, .node-badge, .section-tag {
   background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(16, 185, 129, 0.12));
   border: 1px solid rgba(96, 165, 250, 0.35);
   border-radius: var(--radius-md);
-  padding: 1.15rem;
+  padding: 1.2rem;
+  text-align: center;
 }
 
 .optimal-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.5rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
 }
 
 .optimal-tag {
@@ -1016,6 +1022,7 @@ h1, h2, h3, .node-badge, .section-tag {
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #93c5fd;
+  text-align: center;
 }
 
 .optimal-badge {
@@ -1031,8 +1038,9 @@ h1, h2, h3, .node-badge, .section-tag {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.45rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.95rem;
 }
 
 .optimal-pill {
@@ -1052,16 +1060,19 @@ h1, h2, h3, .node-badge, .section-tag {
 .optimal-steps-details {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.38rem;
   font-size: 0.84rem;
   color: #d1fae5;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.75rem;
+  text-align: center;
 }
 
 .optimal-commentary {
   font-size: 0.88rem;
   color: var(--text-muted);
   font-style: italic;
+  text-align: center;
 }
 
 /* Fuentes de Google Search */
