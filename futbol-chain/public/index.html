@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=43" />
+  <link rel="stylesheet" href="./styles.css?v=48" />
 </head>
 <body>
   <div class="pitch-bg"></div>
@@ -22,6 +22,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="btnStatsModal" class="btn-ghost btn-stats-pill" title="Zure boladak, puntuak eta estatistikak">
+        <span>📊</span>
+        <span id="topbarStreakBadge" class="topbar-streak-count">🔥0 · ⚡0</span>
+      </button>
       <button id="btnHowToPlay" class="btn-ghost" title="Jokoaren arauak">
         <span>📖</span> <span class="hide-mobile">Arauak</span>
       </button>
@@ -186,6 +190,7 @@
             <span class="star">★</span>
           </div>
           <span id="starsRankBadge" class="stars-rank-badge">MAISULANA!</span>
+          <div id="verdictPointsBox" class="verdict-points-box hidden"></div>
         </div>
 
         <div class="verdict-main-row">
@@ -247,10 +252,73 @@
           <li>
             <strong>Erronka gehigarria (1-5 Izar ⭐):</strong> Amaieran, AA-k zein zen <strong>katerik motzena</strong> erakutsiko dizu eta 1etik 5era bitarteko izarrak emango dizkizu: <strong>4 izar</strong> biderik motzena lortzeagatik, eta <strong>5 izar (Maisulana)</strong> biderik motzena ezohiko zubi-jokalari, klub txikiago edo selekzio berezi batekin lortzeagatik!
           </li>
+          <li>
+            <strong>Boladak eta Puntuazioa 📊:</strong> Zure gailuan gordetzen dira (erregistrorik gabe). Puntuak <em>Izarren</em>, <em>Zailtasunaren</em>, <em>Kate Optimoaren luzeraren</em> eta <em>Jarraian asmatutako boladaren</em> arabera kalkulatzen dira. <em>Modu Pertsonalizatuak</em> ez du puntuatzen.
+          </li>
         </ol>
         <div class="rules-footer">
           <span class="rules-credits">⚽ by Paulinho &amp; Inharto</span>
-          <span class="rules-version-tag">FutbolKatea AA — v1.47</span>
+          <span class="rules-version-tag">FutbolKatea AA — v1.48</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estatistiken eta Boladen Modala -->
+  <div id="statsModal" class="modal-backdrop hidden">
+    <div class="modal-card stats-modal-card">
+      <div class="modal-header">
+        <h3>📊 Zure Estatistikak eta Boladak</h3>
+        <button id="btnCloseStats" class="btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-kpi-grid">
+          <div class="stats-kpi-card kpi-daily">
+            <div class="stats-kpi-icon">🔥</div>
+            <div class="stats-kpi-val" id="statDailyStreak">0</div>
+            <div class="stats-kpi-label">Eguneko Bolada</div>
+            <div class="stats-kpi-sub" id="statBestDaily">Marka: 0</div>
+          </div>
+          <div class="stats-kpi-card kpi-streak">
+            <div class="stats-kpi-icon">⚡</div>
+            <div class="stats-kpi-val" id="statCurrentStreak">0</div>
+            <div class="stats-kpi-label">Jarraian Asmatuak</div>
+            <div class="stats-kpi-sub" id="statBestStreak">Marka: 0</div>
+          </div>
+          <div class="stats-kpi-card kpi-streak-pts">
+            <div class="stats-kpi-icon">🏅</div>
+            <div class="stats-kpi-val" id="statStreakPoints">0</div>
+            <div class="stats-kpi-label">Boladako Puntuak</div>
+            <div class="stats-kpi-sub" id="statBestStreakPoints">Marka: 0</div>
+          </div>
+          <div class="stats-kpi-card">
+            <div class="stats-kpi-icon">🏆</div>
+            <div class="stats-kpi-val" id="statTotalPoints">0</div>
+            <div class="stats-kpi-label">Puntuak Guztira</div>
+            <div class="stats-kpi-sub" id="statGamesSummary">0 / 0 irabazita</div>
+          </div>
+          <div class="stats-kpi-card">
+            <div class="stats-kpi-icon">👑</div>
+            <div class="stats-kpi-val" id="statCrowns">0</div>
+            <div class="stats-kpi-label">5★ Koroak</div>
+            <div class="stats-kpi-sub">Maisulanak</div>
+          </div>
+          <div class="stats-kpi-card">
+            <div class="stats-kpi-icon">🎯</div>
+            <div class="stats-kpi-val" id="statWinRate">0%</div>
+            <div class="stats-kpi-label">Asmatze %</div>
+            <div class="stats-kpi-sub">Erronka ofizialak</div>
+          </div>
+        </div>
+
+        <div class="stats-dist-block">
+          <h4>⭐ Izarren Banaketa</h4>
+          <div id="statsStarDistribution" class="stats-dist-list"></div>
+        </div>
+
+        <div class="stats-footer">
+          <span class="stats-local-note">💾 Gailu honetan bakarrik gordetzen da (erregistrorik gabe)</span>
+          <button id="btnResetStats" class="btn-text-danger btn-reset-stats" type="button">Berrezarri</button>
         </div>
       </div>
     </div>
@@ -291,6 +359,6 @@
   <!-- Jakinarazpenen Toast-a -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=47"></script>
+  <script type="module" src="./app.js?v=48"></script>
 </body>
 </html>

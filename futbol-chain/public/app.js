@@ -50,12 +50,19 @@ function pickRandomDistinct(poolA, poolB, maxTries = 50) {
  * - zaila: Tier 2/3 <-> Tier 3 (LaLigako 20 taldeak [David Soria, Toni Martínez, Budimir...], Eredivisie, Portugal, Napoli, Rangers...)
  * - kondaira: Tier 1/2 <-> Tier 4 (60/70/80/90eko kondaira historikoak)
  */
+function makeChallengeKey(mode, start, end) {
+  const pair = [normalizeSimple(start), normalizeSimple(end)].sort().join('||');
+  return `${mode}:${pair}`;
+}
+
 function generateRandomChallengeByDifficulty(difficulty) {
   if (difficulty === 'erraza' || difficulty === 'facil') {
     const { start, end } = pickRandomDistinct(TIER_1_SUPERSTARS, TIER_1_SUPERSTARS);
     return {
       start,
       end,
+      mode: 'erraza',
+      challengeKey: makeChallengeKey('erraza', start, end),
       hint: `🟢 MAILA ERRAZA: ${start} ↔ ${end}`
     };
   }
@@ -66,6 +73,8 @@ function generateRandomChallengeByDifficulty(difficulty) {
     return {
       start,
       end,
+      mode: 'erdipurdi',
+      challengeKey: makeChallengeKey('erdipurdi', start, end),
       hint: `🟡 ERDIPURDI MAILA: ${start} ↔ ${end}`
     };
   }
@@ -76,6 +85,8 @@ function generateRandomChallengeByDifficulty(difficulty) {
     return {
       start,
       end,
+      mode: 'zaila',
+      challengeKey: makeChallengeKey('zaila', start, end),
       hint: `🟠 MAILA ZAILA: ${start} ↔ ${end}`
     };
   }
@@ -86,16 +97,22 @@ function generateRandomChallengeByDifficulty(difficulty) {
   return {
     start,
     end,
+    mode: 'kondaira',
+    challengeKey: makeChallengeKey('kondaira', start, end),
     hint: `🔴 KONDAIRA MAILA: ${start} ↔ ${end}`
   };
 }
 
-function getDailyChallengeForToday() {
+function getTodayDateString() {
   const now = new Date();
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
-  const dateStr = `${yyyy}-${mm}-${dd}`;
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function getDailyChallengeForToday() {
+  const dateStr = getTodayDateString();
 
   let hash = 2166136261;
   for (let i = 0; i < dateStr.length; i++) {
@@ -115,6 +132,9 @@ function getDailyChallengeForToday() {
   return {
     start,
     end,
+    mode: 'daily',
+    dateStr,
+    challengeKey: `daily:${dateStr}`,
     hint: `🔥 EGUNEKO ERRONKA (${dateStr}): ${start} ↔ ${end}`
   };
 }
@@ -125,7 +145,10 @@ const state = {
   intermediateIds: [null, null],
   startPlayerId: null,
   endPlayerId: null,
+  currentMode: 'daily',
+  currentChallengeKey: null,
   lastResult: null,
+  lastScoreInfo: null,
   activeSpeechRecognition: null,
   isListeningFullChain: false
 };
@@ -141,6 +164,8 @@ const loadingSection = document.getElementById('loadingSection');
 const resultSection = document.getElementById('resultSection');
 const apiKeyModal = document.getElementById('apiKeyModal');
 const rulesModal = document.getElementById('rulesModal');
+const statsModal = document.getElementById('statsModal');
+const topbarStreakBadge = document.getElementById('topbarStreakBadge');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiKeyStatusDot = document.getElementById('apiKeyStatusDot');
 const voiceBanner = document.getElementById('voiceBanner');
@@ -155,6 +180,7 @@ function init() {
   renderIntermediateSteps();
   setupEventListeners();
   setupAutocompleteSystem();
+  refreshTopbarStreakBadge();
 }
 
 // Gako lehenetsia zatikatuta (GitHub-eko eskanerrak ez ezeztatzeko eta lagunek ezer konfiguratu behar ez izateko)
@@ -201,6 +227,8 @@ function loadChallengeFromUrlOrDefault() {
     endPlayerInput.value = toParam;
     state.startPlayerId = null;
     state.endPlayerId = null;
+    state.currentMode = 'friend';
+    state.currentChallengeKey = makeChallengeKey('friend', fromParam, toParam);
     state.intermediateSteps = [''];
     state.intermediateIds = [null];
     challengeDescription.textContent = `🎯 LAGUNEN ERRONKA: ${fromParam} ↔ ${toParam}`;
@@ -210,6 +238,8 @@ function loadChallengeFromUrlOrDefault() {
     endPlayerInput.value = daily.end;
     state.startPlayerId = null;
     state.endPlayerId = null;
+    state.currentMode = 'daily';
+    state.currentChallengeKey = daily.challengeKey;
     state.intermediateSteps = [''];
     state.intermediateIds = [null];
     challengeDescription.textContent = daily.hint;
@@ -395,6 +425,8 @@ function setupAutocompleteSystem() {
 function triggerCustomBannerFromInputs() {
   const startVal = startPlayerInput.value.trim() || '...';
   const endVal = endPlayerInput.value.trim() || '...';
+  state.currentMode = 'custom';
+  state.currentChallengeKey = null;
   challengeDescription.textContent = `⚙️ PERTSONALIZATUA: ${startVal} ↔ ${endVal}`;
   document.querySelectorAll('.challenge-menu-grid .btn-chip').forEach((b) => {
     if (b.id !== 'btnShareChallenge') b.classList.remove('active');
@@ -603,10 +635,12 @@ function setupEventListeners() {
     });
   });
 
-  // Hasierako edo amaierako jokalaria eskuz aldatzean, titulua "PERTSONALIZATUA: X <-> Y" jarri
+  // Hasierako edo amaierako jokalaria eskuz aldatzean, titulua "PERTSONALIZATUA: X <-> Y" jarri (ez du puntuatzen)
   function updateCustomChallengeBanner() {
     const startVal = startPlayerInput.value.trim() || '...';
     const endVal = endPlayerInput.value.trim() || '...';
+    state.currentMode = 'custom';
+    state.currentChallengeKey = null;
     challengeDescription.textContent = `⚙️ PERTSONALIZATUA: ${startVal} ↔ ${endVal}`;
     document.querySelectorAll('.challenge-menu-grid .btn-chip').forEach((b) => {
       if (b.id !== 'btnShareChallenge') b.classList.remove('active');
@@ -650,6 +684,33 @@ function setupEventListeners() {
   document.getElementById('btnCloseRules').addEventListener('click', () => {
     rulesModal.classList.add('hidden');
   });
+
+  const btnStatsModalEl = document.getElementById('btnStatsModal');
+  const btnCloseStatsEl = document.getElementById('btnCloseStats');
+  const btnResetStatsEl = document.getElementById('btnResetStats');
+  if (btnStatsModalEl && statsModal) {
+    btnStatsModalEl.addEventListener('click', () => {
+      renderStatsModal();
+      statsModal.classList.remove('hidden');
+    });
+  }
+  if (btnCloseStatsEl && statsModal) {
+    btnCloseStatsEl.addEventListener('click', () => {
+      statsModal.classList.add('hidden');
+    });
+    statsModal.addEventListener('click', (e) => {
+      if (e.target === statsModal) statsModal.classList.add('hidden');
+    });
+  }
+  if (btnResetStatsEl) {
+    btnResetStatsEl.addEventListener('click', () => {
+      if (window.confirm('Ziur zaude zure gailuko bolada eta estatistika guztiak ezabatu nahi dituzula?')) {
+        resetDeviceStats();
+        renderStatsModal();
+        showToast('🗑️ Estatistikak berrezarri dira');
+      }
+    });
+  }
 
   // Admin Modu Sekretua: Sakatu 3 aldiz jarraian goiko logoa API Gakoaren botoia agertzeko/ezkutatzeko
   const brandLogo = document.querySelector('.brand-logo');
@@ -708,6 +769,8 @@ function applyChallenge(challenge) {
   endPlayerInput.value = challenge.end;
   state.startPlayerId = null;
   state.endPlayerId = null;
+  state.currentMode = challenge.mode || 'erraza';
+  state.currentChallengeKey = challenge.challengeKey || makeChallengeKey(state.currentMode, challenge.start, challenge.end);
   state.intermediateSteps = [''];
   state.intermediateIds = [null];
   hideAutocomplete();
@@ -1062,6 +1125,278 @@ function evaluateChainStarRating(result) {
   };
 }
 
+// ============================================================================
+// GAILUKO BOLADAK, PUNTUAZIO SISTEMA ETA ESTATISTIKAK (localStorage — erregistrorik gabe)
+// ============================================================================
+const STATS_STORAGE_KEY = 'FUTBOLKATEA_STATS_V1';
+
+const STAR_BASE_POINTS = { 1: 40, 2: 60, 3: 80, 4: 110, 5: 140 };
+const MODE_MULTIPLIERS = {
+  erraza: { mult: 1.0, label: 'Erraza' },
+  erdipurdi: { mult: 1.25, label: 'Erdipurdi' },
+  friend: { mult: 1.25, label: 'Lagunen Erronka' },
+  daily: { mult: 1.4, label: 'Eguneko' },
+  zaila: { mult: 1.5, label: 'Zaila' },
+  kondaira: { mult: 1.8, label: 'Kondaira' }
+};
+
+function getOptimalLengthMultiplier(optIntermediates) {
+  if (optIntermediates <= 0) return 1.0;
+  if (optIntermediates === 1) return 1.15;
+  if (optIntermediates === 2) return 1.35;
+  if (optIntermediates === 3) return 1.6;
+  return 1.85;
+}
+
+function getDefaultStats() {
+  return {
+    totalPoints: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    currentStreakPoints: 0,
+    bestStreakPoints: 0,
+    dailyStreak: 0,
+    bestDailyStreak: 0,
+    lastDailyDate: null,
+    gamesPlayed: 0,
+    gamesWon: 0,
+    crowns: 0,
+    starDist: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    scoredChallengeKeys: []
+  };
+}
+
+function parseDateUtcDays(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+function loadDeviceStats() {
+  try {
+    const raw = localStorage.getItem(STATS_STORAGE_KEY);
+    if (!raw) return getDefaultStats();
+    const parsed = JSON.parse(raw);
+    const merged = {
+      ...getDefaultStats(),
+      ...parsed,
+      starDist: { ...getDefaultStats().starDist, ...(parsed.starDist || {}) },
+      scoredChallengeKeys: Array.isArray(parsed.scoredChallengeKeys) ? parsed.scoredChallengeKeys : []
+    };
+    return merged;
+  } catch (_) {
+    return getDefaultStats();
+  }
+}
+
+function saveDeviceStats(stats) {
+  try {
+    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+  } catch (_) {}
+}
+
+function resetDeviceStats() {
+  const empty = getDefaultStats();
+  saveDeviceStats(empty);
+  refreshTopbarStreakBadge();
+}
+
+function getEffectiveDailyStreak(stats) {
+  if (!stats.lastDailyDate || stats.dailyStreak <= 0) return 0;
+  const todayDays = parseDateUtcDays(getTodayDateString());
+  const lastDays = parseDateUtcDays(stats.lastDailyDate);
+  if (todayDays === null || lastDays === null) return 0;
+  return todayDays - lastDays <= 1 ? stats.dailyStreak : 0;
+}
+
+function refreshTopbarStreakBadge() {
+  if (!topbarStreakBadge) return;
+  const stats = loadDeviceStats();
+  const effDaily = getEffectiveDailyStreak(stats);
+  topbarStreakBadge.textContent = `🔥${effDaily} · ⚡${stats.currentStreak}`;
+}
+
+function processScoreAndStreaks(result, rating) {
+  const mode = state.currentMode || 'custom';
+  if (mode === 'custom') {
+    return { status: 'custom' };
+  }
+
+  const stats = loadDeviceStats();
+  const key = state.currentChallengeKey;
+
+  if (key && stats.scoredChallengeKeys.includes(key)) {
+    return {
+      status: 'already_scored',
+      currentStreak: stats.currentStreak,
+      dailyStreak: getEffectiveDailyStreak(stats)
+    };
+  }
+
+  const allValid = Boolean(result.allValid) && rating.stars >= 1;
+
+  if (!allValid) {
+    const prevStreak = stats.currentStreak;
+    stats.gamesPlayed += 1;
+    stats.currentStreak = 0;
+    stats.currentStreakPoints = 0;
+    saveDeviceStats(stats);
+    refreshTopbarStreakBadge();
+    return {
+      status: 'scored_loss',
+      hadStreak: prevStreak > 0,
+      prevStreak
+    };
+  }
+
+  // Irabazia! Kalkulatu puntuak: Base(Izarrak) * Zailtasuna * Bide Optimoa * Bolada
+  const steps = Array.isArray(result.steps) ? result.steps : [];
+  const userIntermediates = Math.max(0, steps.length - 1);
+  const optChain = result?.optimalPath?.chain;
+  const optIntermediates =
+    Array.isArray(optChain) && optChain.length >= 2
+      ? Math.max(0, optChain.length - 2)
+      : userIntermediates;
+
+  const starBase = STAR_BASE_POINTS[rating.stars] || 40;
+  const modeCfg = MODE_MULTIPLIERS[mode] || MODE_MULTIPLIERS.erraza;
+  const optMult = getOptimalLengthMultiplier(optIntermediates);
+  const nextStreak = stats.currentStreak + 1;
+  const streakMult = Math.min(1.5, Number((1 + (nextStreak - 1) * 0.1).toFixed(1)));
+  const points = Math.round(starBase * modeCfg.mult * optMult * streakMult);
+
+  stats.gamesPlayed += 1;
+  stats.gamesWon += 1;
+  stats.currentStreak = nextStreak;
+  const isNewStreakRecord = stats.currentStreak > stats.bestStreak;
+  stats.bestStreak = Math.max(stats.bestStreak, stats.currentStreak);
+
+  stats.currentStreakPoints += points;
+  const isNewPointsRecord = stats.currentStreakPoints > stats.bestStreakPoints;
+  stats.bestStreakPoints = Math.max(stats.bestStreakPoints, stats.currentStreakPoints);
+
+  stats.totalPoints += points;
+  if (rating.stars === 5) stats.crowns += 1;
+  stats.starDist[rating.stars] = (stats.starDist[rating.stars] || 0) + 1;
+
+  if (key) {
+    stats.scoredChallengeKeys.push(key);
+    if (stats.scoredChallengeKeys.length > 80) {
+      stats.scoredChallengeKeys = stats.scoredChallengeKeys.slice(-80);
+    }
+  }
+
+  // Eguneko Erronkako bolada (egun jarraian)
+  if (mode === 'daily') {
+    const todayStr = getTodayDateString();
+    const todayDays = parseDateUtcDays(todayStr);
+    const lastDays = parseDateUtcDays(stats.lastDailyDate);
+    if (stats.lastDailyDate !== todayStr) {
+      if (lastDays !== null && todayDays - lastDays === 1) {
+        stats.dailyStreak = (stats.dailyStreak || 0) + 1;
+      } else {
+        stats.dailyStreak = 1;
+      }
+      stats.lastDailyDate = todayStr;
+      stats.bestDailyStreak = Math.max(stats.bestDailyStreak || 0, stats.dailyStreak);
+    }
+  }
+
+  saveDeviceStats(stats);
+  refreshTopbarStreakBadge();
+
+  return {
+    status: 'scored_win',
+    mode,
+    modeLabel: modeCfg.label,
+    modeMult: modeCfg.mult,
+    stars: rating.stars,
+    starBase,
+    optIntermediates,
+    optMult,
+    streakMult,
+    points,
+    currentStreak: stats.currentStreak,
+    currentStreakPoints: stats.currentStreakPoints,
+    dailyStreak: getEffectiveDailyStreak(stats),
+    isNewStreakRecord,
+    isNewPointsRecord
+  };
+}
+
+function renderVerdictPointsBox(scoreInfo) {
+  const box = document.getElementById('verdictPointsBox');
+  if (!box) return;
+  if (!scoreInfo) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+
+  box.classList.remove('hidden');
+
+  if (scoreInfo.status === 'scored_win') {
+    const streakExtra =
+      scoreInfo.mode === 'daily'
+        ? `🔥 Eguneko bolada: ${scoreInfo.dailyStreak} · ⚡ ${scoreInfo.currentStreak} jarraian`
+        : `⚡ Bolada: ${scoreInfo.currentStreak} jarraian (${scoreInfo.currentStreakPoints} pt)`;
+    box.innerHTML = `
+      <div class="verdict-points-pill">+${scoreInfo.points} puntu · ${streakExtra}</div>
+      <div class="verdict-points-breakdown">
+        ${scoreInfo.stars}★ (${scoreInfo.starBase}) × ${scoreInfo.modeLabel} (${scoreInfo.modeMult}) × Bide ${scoreInfo.optIntermediates} (${scoreInfo.optMult}) × Bolada (${scoreInfo.streakMult})
+      </div>
+    `;
+  } else if (scoreInfo.status === 'scored_loss') {
+    if (scoreInfo.hadStreak) {
+      box.innerHTML = `<span class="verdict-points-note broken">⚡ Bolada hautsia (${scoreInfo.prevStreak} → 0 jarraian)</span>`;
+    } else {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+    }
+  } else if (scoreInfo.status === 'custom') {
+    box.innerHTML = `<span class="verdict-points-note">⚙️ Modu pertsonalizatua (entrenamendua · ez du puntuatzen)</span>`;
+  } else if (scoreInfo.status === 'already_scored') {
+    box.innerHTML = `<span class="verdict-points-note">✓ Erronka hau jada puntuatuta dago</span>`;
+  }
+}
+
+function renderStatsModal() {
+  const stats = loadDeviceStats();
+  const effDaily = getEffectiveDailyStreak(stats);
+  const winRate = stats.gamesPlayed > 0 ? Math.round((stats.gamesWon * 100) / stats.gamesPlayed) : 0;
+
+  document.getElementById('statDailyStreak').textContent = effDaily;
+  document.getElementById('statBestDaily').textContent = `Marka: ${stats.bestDailyStreak || 0}`;
+  document.getElementById('statCurrentStreak').textContent = stats.currentStreak;
+  document.getElementById('statBestStreak').textContent = `Marka: ${stats.bestStreak}`;
+  document.getElementById('statStreakPoints').textContent = stats.currentStreakPoints;
+  document.getElementById('statBestStreakPoints').textContent = `Marka: ${stats.bestStreakPoints}`;
+  document.getElementById('statTotalPoints').textContent = stats.totalPoints;
+  document.getElementById('statGamesSummary').textContent = `${stats.gamesWon} / ${stats.gamesPlayed} irabazita`;
+  document.getElementById('statCrowns').textContent = stats.crowns;
+  document.getElementById('statWinRate').textContent = `${winRate}%`;
+
+  const distEl = document.getElementById('statsStarDistribution');
+  if (distEl) {
+    const counts = [5, 4, 3, 2, 1].map((s) => ({ star: s, count: stats.starDist[s] || 0 }));
+    const maxCount = Math.max(1, ...counts.map((c) => c.count));
+    distEl.innerHTML = counts
+      .map((c) => {
+        const pct = c.count > 0 ? Math.max(8, Math.round((c.count * 100) / maxCount)) : 0;
+        return `
+          <div class="stats-dist-row">
+            <span class="stats-dist-label">${c.star}★</span>
+            <div class="stats-dist-track">
+              <div class="stats-dist-fill ${c.star === 5 ? 'star-5' : ''}" style="width: ${pct}%"></div>
+            </div>
+            <span class="stats-dist-count">${c.count}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+}
+
 function renderVerificationResult(result) {
   resultSection.classList.remove('hidden');
 
@@ -1077,6 +1412,10 @@ function renderVerificationResult(result) {
 
   const rating = evaluateChainStarRating(result);
   state.lastStarRating = rating;
+
+  const scoreInfo = processScoreAndStreaks(result, rating);
+  state.lastScoreInfo = scoreInfo;
+  renderVerdictPointsBox(scoreInfo);
 
   verdictBanner.className = `verdict-banner ${allValid ? 'valid' : 'invalid'} ${
     rating.stars === 5 ? 'five-stars' : ''
@@ -1204,8 +1543,15 @@ function handleShareResult() {
     ? `${starsVisual} (${starsCount}/5)\nLotuta ${intermediates === 1 ? 'katebegi batean' : `${intermediates} katebegitan`}! 🏆`
     : `${starsVisual} (0/5) Kate hautsia ❌`;
 
+  const scoreLine =
+    state.lastScoreInfo?.status === 'scored_win'
+      ? `\n🏅 +${state.lastScoreInfo.points} puntu | ⚡ Bolada: ${state.lastScoreInfo.currentStreak} jarraian${
+          state.lastScoreInfo.mode === 'daily' ? ` | 🔥 Eguneko bolada: ${state.lastScoreInfo.dailyStreak}` : ''
+        }`
+      : '';
+
   const shareUrl = `${window.location.origin}${window.location.pathname}?from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}`;
-  const text = `⚽ FutbolKatea AA\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}\n5 izar lortu ditzakezu?\n${shareUrl}`;
+  const text = `⚽ FutbolKatea AA\n${start} ➡️ ${end}\n⚽─${emojis}─🥅\n${statusText}${scoreLine}\n5 izar lortu ditzakezu?\n${shareUrl}`;
 
   copyOrShare(text, 'Emaitza arbelean kopiatu da WhatsApp-en itsasteko!');
 }

@@ -1311,6 +1311,218 @@ h1, h2, h3, .node-badge, .section-tag {
   flex-shrink: 0;
 }
 
+/* Bolada & Estatistikak (Topbar, Veredicto eta Modala) */
+.btn-stats-pill {
+  gap: 0.4rem;
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.topbar-streak-count {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.verdict-points-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.32rem;
+  margin-top: 0.25rem;
+}
+
+.verdict-points-pill {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.28rem 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(245, 158, 11, 0.25));
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #ecfdf5;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+}
+
+.verdict-points-breakdown {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.verdict-points-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.24rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-muted);
+}
+
+.verdict-points-note.broken {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.stats-modal-card {
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+  margin-bottom: 1.2rem;
+}
+
+.stats-kpi-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 0.78rem 0.55rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.stats-kpi-card.kpi-daily {
+  border-color: rgba(245, 158, 11, 0.38);
+  background: linear-gradient(160deg, rgba(245, 158, 11, 0.12), rgba(255, 255, 255, 0.02));
+}
+
+.stats-kpi-card.kpi-streak {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.14), rgba(255, 255, 255, 0.02));
+}
+
+.stats-kpi-card.kpi-streak-pts {
+  border-color: rgba(96, 165, 250, 0.38);
+  background: linear-gradient(160deg, rgba(59, 130, 246, 0.14), rgba(255, 255, 255, 0.02));
+}
+
+.stats-kpi-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.stats-kpi-val {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #f9fafb;
+  line-height: 1.15;
+}
+
+.stats-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.stats-kpi-sub {
+  font-size: 0.68rem;
+  color: rgba(156, 163, 175, 0.75);
+}
+
+.stats-dist-block {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.stats-dist-block h4 {
+  font-size: 0.86rem;
+  margin-bottom: 0.65rem;
+  color: var(--text-main);
+}
+
+.stats-dist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.stats-dist-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.78rem;
+}
+
+.stats-dist-label {
+  width: 34px;
+  font-weight: 700;
+  color: #fbbf24;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.stats-dist-track {
+  flex: 1;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.stats-dist-fill {
+  height: 100%;
+  min-width: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.35s ease;
+}
+
+.stats-dist-fill.star-5 {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.stats-dist-count {
+  width: 28px;
+  font-weight: 700;
+  color: var(--text-main);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.stats-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stats-local-note {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.btn-reset-stats {
+  font-size: 0.76rem;
+}
+
+@media (max-width: 520px) {
+  .stats-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* Toast */
 .toast {
   position: fixed;
