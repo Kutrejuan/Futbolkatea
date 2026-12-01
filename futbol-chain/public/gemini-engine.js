@@ -501,7 +501,7 @@ export async function loadPlayersDatabase() {
 
   localDbPromise = (async () => {
     try {
-      const resp = await fetch('./players-db.json?v=47');
+      const resp = await fetch('./players-db.json?v=53');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const raw = await resp.json();
       const teams = Array.isArray(raw.teams) ? raw.teams : [];

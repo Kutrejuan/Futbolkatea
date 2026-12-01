@@ -4,7 +4,7 @@ import {
   searchLocalPlayers,
   isLocalDbTier1,
   resolveSpokenPlayerName
-} from './gemini-engine.js?v=47';
+} from './gemini-engine.js?v=53';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -1210,11 +1210,11 @@ const STATS_STORAGE_KEY = 'FUTBOLKATEA_STATS_V1';
 const STAR_BASE_POINTS = { 1: 40, 2: 60, 3: 80, 4: 110, 5: 140 };
 const MODE_MULTIPLIERS = {
   erraza: { mult: 1.0, label: 'Erraza' },
-  erdipurdi: { mult: 1.25, label: 'Erdipurdi' },
-  friend: { mult: 1.25, label: 'Lagunen Erronka' },
-  daily: { mult: 1.4, label: 'Eguneko' },
-  zaila: { mult: 1.5, label: 'Zaila' },
-  kondaira: { mult: 1.8, label: 'Kondaira' }
+  erdipurdi: { mult: 1.6, label: 'Erdipurdi' },
+  friend: { mult: 1.6, label: 'Lagunen Erronka' },
+  zaila: { mult: 2.5, label: 'Zaila' },
+  kondaira: { mult: 3.0, label: 'Kondaira' },
+  daily: { mult: 3.8, label: 'Eguneko' }
 };
 
 function getOptimalLengthMultiplier(optIntermediates) {
