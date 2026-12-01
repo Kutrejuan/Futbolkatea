@@ -313,6 +313,7 @@ let acActiveItems = [];
 let acHighlightedIdx = -1;
 let acOnSelectCb = null;
 let acBlurTimer = null;
+let acInteractingWithDropdown = false;
 
 function setupAutocompleteSystem() {
   if (!acDropdownEl) {
@@ -321,6 +322,40 @@ function setupAutocompleteSystem() {
     acDropdownEl.className = 'autocomplete-dropdown hidden';
     acDropdownEl.setAttribute('role', 'listbox');
     document.body.appendChild(acDropdownEl);
+
+    // Ordenagailuan (sagua) bakarrik ebitatu blur-a; mugikorrean EZ blokeatu scroll naturala!
+    acDropdownEl.addEventListener('mousedown', (e) => {
+      acInteractingWithDropdown = true;
+      clearTimeout(acBlurTimer);
+      e.preventDefault();
+    });
+    acDropdownEl.addEventListener(
+      'touchstart',
+      () => {
+        acInteractingWithDropdown = true;
+        clearTimeout(acBlurTimer);
+      },
+      { passive: true }
+    );
+    const releaseDropdownInteraction = () => {
+      setTimeout(() => {
+        acInteractingWithDropdown = false;
+      }, 260);
+    };
+    acDropdownEl.addEventListener('touchend', releaseDropdownInteraction, { passive: true });
+    acDropdownEl.addEventListener('touchcancel', releaseDropdownInteraction, { passive: true });
+    acDropdownEl.addEventListener('mouseup', releaseDropdownInteraction);
+
+    // Kanpoan sakatzean itxi desplegablea garbi
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!acDropdownEl || acDropdownEl.classList.contains('hidden')) return;
+        if (acDropdownEl.contains(e.target) || e.target === acActiveInput) return;
+        hideAutocomplete();
+      },
+      { passive: true }
+    );
   }
 
   startPlayerInput.addEventListener('input', () => {
@@ -386,10 +421,11 @@ function hideAutocomplete() {
 function scheduleHideAutocomplete(inputEl) {
   clearTimeout(acBlurTimer);
   acBlurTimer = setTimeout(() => {
+    if (acInteractingWithDropdown) return;
     if (acActiveInput === inputEl) {
       hideAutocomplete();
     }
-  }, 160);
+  }, 180);
 }
 
 function selectAutocompleteItem(index) {
@@ -429,8 +465,35 @@ function renderAutocompleteItems() {
       ${disambigHtml}
     `;
 
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let isScrollDrag = false;
+
+    btn.addEventListener(
+      'pointerdown',
+      (e) => {
+        touchStartX = e.clientX;
+        touchStartY = e.clientY;
+        isScrollDrag = false;
+      },
+      { passive: true }
+    );
+
+    btn.addEventListener(
+      'pointermove',
+      (e) => {
+        if (Math.abs(e.clientX - touchStartX) > 8 || Math.abs(e.clientY - touchStartY) > 8) {
+          isScrollDrag = true;
+        }
+      },
+      { passive: true }
+    );
+
+    btn.addEventListener('click', (e) => {
+      if (isScrollDrag) {
+        e.preventDefault();
+        return;
+      }
       clearTimeout(acBlurTimer);
       selectAutocompleteItem(idx);
     });
@@ -446,7 +509,7 @@ function openAutocompleteForInput(inputEl, onSelect) {
     return;
   }
 
-  const results = searchLocalPlayers(query, 6);
+  const results = searchLocalPlayers(query, 8);
   if (!results || results.length === 0) {
     hideAutocomplete();
     return;
