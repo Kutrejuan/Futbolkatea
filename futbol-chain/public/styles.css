@@ -1144,15 +1144,28 @@ h1, h2, h3, .node-badge, .section-tag {
   font-size: 0.92rem;
 }
 
-.rules-version {
+.rules-footer {
   margin-top: 1.25rem;
   padding-top: 0.75rem;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  text-align: right;
-  font-size: 0.78rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+}
+
+.rules-credits {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  color: var(--accent-lime);
+}
+
+.rules-version-tag {
   font-weight: 600;
   color: var(--text-muted);
-  letter-spacing: 0.04em;
 }
 
 .modal-text {
