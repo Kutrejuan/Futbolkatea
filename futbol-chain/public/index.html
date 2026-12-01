@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./styles.css?v=35" />
 </head>
 <body>
   <div class="pitch-bg"></div>
@@ -148,11 +148,32 @@
       </div>
     </section>
 
-    <!-- Kargatzeko Modal Emergentea / VAR -->
+    <!-- Kargatzeko Modal Emergentea / VAR Monitorea -->
     <div id="loadingSection" class="modal-backdrop var-modal-backdrop hidden">
       <div class="var-modal-card">
-        <div class="var-spinner">⚽</div>
-        <h3>EPAILEAK VAR-EAN DAUDE JOKALDIA BERRIKUSTEN</h3>
+        <div class="var-hud-topbar">
+          <span class="var-rec-pill"><span class="var-rec-dot"></span> VAR CHECK</span>
+          <span class="var-cam-label">CAM 01 · LIVE</span>
+        </div>
+
+        <div class="var-monitor-stage">
+          <span class="var-corner tl"></span>
+          <span class="var-corner tr"></span>
+          <span class="var-corner bl"></span>
+          <span class="var-corner br"></span>
+          <div class="var-scan-line"></div>
+          <img
+            src="./logo.png"
+            alt="FutbolKatea AA VAR"
+            class="var-logo-anim"
+            onerror="this.style.display='none';"
+          />
+        </div>
+
+        <h3 class="var-modal-title">EPAILEAK VAR-EAN DAUDE JOKALDIA BERRIKUSTEN</h3>
+        <div class="var-progress-track">
+          <div class="var-progress-bar"></div>
+        </div>
       </div>
     </div>
 
@@ -230,7 +251,7 @@
             <strong>Erronka gehigarria (1-5 Izar ⭐):</strong> Amaieran, AA-k zein zen <strong>katerik motzena</strong> erakutsiko dizu eta 1etik 5era bitarteko izarrak emango dizkizu: <strong>4 izar</strong> biderik motzena lortzeagatik, eta <strong>5 izar (Maisulana)</strong> biderik motzena ezohiko zubi-jokalari, klub txikiago edo selekzio berezi batekin lortzeagatik!
           </li>
         </ol>
-        <div class="rules-version">FutbolKatea AA — v1.34</div>
+        <div class="rules-version">FutbolKatea AA — v1.35</div>
       </div>
     </div>
   </div>
