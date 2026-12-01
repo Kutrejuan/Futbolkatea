@@ -1843,3 +1843,240 @@ export async function callGeminiVerification(chain, apiKey, selectedIds = []) {
 
   throw lastQuotaError || lastOtherError || new Error('Ezin izan da AA API-arekin konektatu.');
 }
+
+// ============================================================================
+// AHOTSAREN AA INTERPRETATZAILE FONETIKOA (Mikrofonoa -> Groq + 5.241 DB)
+// ============================================================================
+function phoneticKey(str) {
+  return stripAccents(str)
+    .replace(/ph/g, 'f')
+    .replace(/qu/g, 'k')
+    .replace(/ck/g, 'k')
+    .replace(/c([eiy])/g, 's$1')
+    .replace(/c/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/v/g, 'b')
+    .replace(/w/g, 'b')
+    .replace(/ll/g, 'y')
+    .replace(/h/g, '')
+    .replace(/tch|sz|cz|sh|tx/g, 'ch')
+    .replace(/j/g, 'g')
+    .replace(/x/g, 's')
+    .replace(/([a-z])\1+/g, '$1')
+    .replace(/[^a-z0-9 ]/g, '')
+    .trim();
+}
+
+function searchLocalPlayersPhonetic(query, limit = 6) {
+  if (!localDbState) return [];
+  const qPhonFull = phoneticKey(query).replace(/\s+/g, '');
+  const qPhonTokens = phoneticKey(query).split(/\s+/).filter((t) => t.length >= 2);
+  if (qPhonFull.length < 2) return [];
+
+  const scored = [];
+  for (const p of localDbState.players) {
+    if (!p._phonFull) {
+      p._phonFull = phoneticKey(p.name).replace(/\s+/g, '');
+      p._phonTokens = phoneticKey(p.name).split(/\s+/).filter((t) => t.length >= 2);
+      p._phonAliases = p.aliases.map((a) => phoneticKey(a).replace(/\s+/g, '')).filter(Boolean);
+    }
+
+    let bestScore = 0;
+
+    // 1. Bat etortze fonetiko zehatza (adib. "casiyas" == "casillas", "balberde" == "valverde", "chesni" == "szczesny")
+    if (p._phonFull === qPhonFull || p._phonAliases.includes(qPhonFull)) {
+      bestScore = 950;
+    } else if (p._phonTokens.includes(qPhonFull)) {
+      bestScore = 880;
+    } else if (qPhonTokens.length > 1 && qPhonTokens.every((qt) => p._phonTokens.some((pt) => pt === qt || levenshteinDistance(qt, pt) <= 1))) {
+      bestScore = 820;
+    } else {
+      // 2. Distantzia fonetiko laburra abizen/izen nagusiarekin
+      const targets = [p._phonFull, ...p._phonTokens, ...p._phonAliases];
+      for (const tgt of targets) {
+        if (!tgt || Math.abs(tgt.length - qPhonFull.length) > 3) continue;
+        const maxLen = Math.max(tgt.length, qPhonFull.length);
+        if (maxLen < 4) continue;
+        const dist = levenshteinDistance(qPhonFull, tgt);
+        const ratio = 1 - dist / maxLen;
+        if (dist <= 2 && ratio >= 0.65) {
+          const s = Math.round(520 + ratio * 240 - dist * 45);
+          if (s > bestScore) bestScore = s;
+        }
+      }
+    }
+
+    if (bestScore > 0) {
+      scored.push({
+        player: p,
+        score: bestScore + p.pop * 1.4
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((x) => ({
+    id: x.player.id,
+    name: x.player.name,
+    disambig: x.player.disambig,
+    tier: x.player.tier,
+    matchedAlias: null,
+    _score: x.score
+  }));
+}
+
+async function askGroqForSpokenFootballers(rawTranscript, alternatives, apiKey) {
+  if (!apiKey || !apiKey.trim().startsWith('gsk_')) return [];
+  const trimmedKey = apiKey.trim();
+
+  // Eredu azkarrenak lehenetsi (llama-3.1-8b-instant ~200ms)
+  const discovered = await discoverGroqModels(trimmedKey);
+  const fastOrder = ['llama-3.1-8b-instant', 'openai/gpt-oss-20b', ...discovered].filter(
+    (v, i, arr) => arr.indexOf(v) === i
+  );
+
+  const altsClean = [...new Set([rawTranscript, ...(alternatives || [])].map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 5);
+
+  const userPrompt = `El reconocimiento de voz en euskera/español (eu-ES) ha transcrito esto cuando el usuario dijo el nombre o apodo de un futbolista profesional (actual o histórico):
+Transcripción principal: "${rawTranscript}"
+Alternativas escuchadas: ${JSON.stringify(altsClean)}
+
+Identifica a qué futbolista(s) se refiere fonéticamente (por ejemplo: "chesni" -> "Wojciech Szczęsny", "chumeni" -> "Aurélien Tchouaméni", "jaland" -> "Erling Haaland", "la cabra" -> "Lionel Messi", "casiyas" -> "Iker Casillas", "blajovich" -> "Dušan Vlahović").
+Devuelve SOLO JSON válido con hasta 3 nombres oficiales ordenados de más a menos probable:
+{"candidates": ["Nombre Completo 1", "Nombre Completo 2", "Nombre Completo 3"]}`;
+
+  for (const model of fastOrder.slice(0, 2)) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${trimmedKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.0,
+          max_tokens: 180,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Eres un experto en fútbol mundial y fonética vasca/española. Responde SOLO un objeto JSON con la clave "candidates" (array de strings).'
+            },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content || '';
+      const parsed = extractJsonFromText(content);
+      if (Array.isArray(parsed?.candidates) && parsed.candidates.length > 0) {
+        return parsed.candidates.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 4);
+      }
+    } catch (_) {
+      continue;
+    }
+  }
+  return [];
+}
+
+export async function resolveSpokenPlayerName(rawTranscript, alternatives = [], apiKey = '') {
+  const cleanedRaw = String(rawTranscript || '').trim();
+  if (!cleanedRaw) {
+    return { raw: '', best: null, suggestions: [], fallbackText: '', viaAI: false, ambiguous: false };
+  }
+
+  await loadPlayersDatabase();
+
+  const variants = [...new Set([cleanedRaw, ...(alternatives || [])].map((s) => String(s || '').trim()).filter((s) => s.length >= 2))];
+
+  // 1. Bat etortze zehatza DBan (0ms, AA deirik gabe!)
+  for (const v of variants) {
+    const exactMatches = resolveLocalDbCandidates(v);
+    if (exactMatches.length > 0) {
+      const vNorm = stripAccents(v);
+      const isStrongExact = exactMatches.some(
+        (p) => p.normName === vNorm || p.normAliases.some((a) => a.norm === vNorm)
+      );
+      if (isStrongExact) {
+        const mapped = exactMatches.slice(0, 6).map((p) => ({
+          id: p.id,
+          name: p.name,
+          disambig: p.disambig,
+          tier: p.tier,
+          matchedAlias: null
+        }));
+        return {
+          raw: cleanedRaw,
+          best: mapped[0],
+          suggestions: mapped,
+          fallbackText: mapped[0].name,
+          viaAI: false,
+          ambiguous: mapped.length > 1
+        };
+      }
+    }
+  }
+
+  // 2. AA (Groq) interpretazio fonetiko azkarra + mapatu gure 5.241 DBra
+  const suggestions = [];
+  const seenIds = new Set();
+  const addSuggestion = (item) => {
+    if (!item || seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    suggestions.push({
+      id: item.id,
+      name: item.name,
+      disambig: item.disambig || null,
+      tier: item.tier || 3,
+      matchedAlias: item.matchedAlias || null
+    });
+  };
+
+  let viaAI = false;
+  let aiCandidates = [];
+  if (apiKey && apiKey.trim().startsWith('gsk_')) {
+    aiCandidates = await askGroqForSpokenFootballers(cleanedRaw, variants, apiKey);
+    if (aiCandidates.length > 0) {
+      viaAI = true;
+      for (const cand of aiCandidates) {
+        const exactDb = resolveLocalDbCandidates(cand);
+        if (exactDb.length > 0) {
+          exactDb.slice(0, 3).forEach((p) => addSuggestion(p));
+        } else {
+          const searched = searchLocalPlayers(cand, 2);
+          searched.forEach((p) => addSuggestion(p));
+        }
+      }
+    }
+  }
+
+  // 3. Bilaketa fonetiko lokala (5.241 DB osoaren gainean) osagarri edo fallback gisa
+  for (const v of variants.slice(0, 3)) {
+    const phonHits = searchLocalPlayersPhonetic(v, 4);
+    phonHits.forEach((p) => addSuggestion(p));
+    const textHits = searchLocalPlayers(v, 3);
+    textHits.forEach((p) => addSuggestion(p));
+  }
+
+  const best = suggestions[0] || null;
+  const isAmbiguous =
+    suggestions.length > 1 &&
+    (Boolean(best?.disambig) ||
+      (aiCandidates.length > 1 && suggestions.length > 1 && stripAccents(best?.name || '') !== stripAccents(cleanedRaw)));
+
+  return {
+    raw: cleanedRaw,
+    best,
+    suggestions: suggestions.slice(0, 6),
+    fallbackText: best ? best.name : aiCandidates[0] || cleanedRaw,
+    viaAI,
+    ambiguous: isAmbiguous
+  };
+}

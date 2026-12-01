@@ -2,8 +2,9 @@ import {
   callGeminiVerification,
   loadPlayersDatabase,
   searchLocalPlayers,
-  isLocalDbTier1
-} from './gemini-engine.js?v=41';
+  isLocalDbTier1,
+  resolveSpokenPlayerName
+} from './gemini-engine.js?v=45';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -145,7 +146,6 @@ const apiKeyStatusDot = document.getElementById('apiKeyStatusDot');
 const voiceBanner = document.getElementById('voiceBanner');
 const voiceBannerTitle = document.getElementById('voiceBannerTitle');
 const voiceBannerTranscript = document.getElementById('voiceBannerTranscript');
-const btnDictateFullChain = document.getElementById('btnDictateFullChain');
 const toastEl = document.getElementById('toast');
 
 function init() {
@@ -286,11 +286,21 @@ function renderIntermediateSteps() {
   intermediateContainer.querySelectorAll('.btn-mic[data-step-index]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.stepIndex);
-      startSingleInputVoiceRecognition((transcript) => {
-        state.intermediateSteps[idx] = transcript;
-        state.intermediateIds[idx] = null;
-        renderIntermediateSteps();
-      }, btn);
+      const targetInput = document.getElementById(`stepInput_${idx}`);
+      startSingleInputVoiceRecognition({
+        inputEl: targetInput,
+        buttonEl: btn,
+        onInterim: (text) => {
+          state.intermediateSteps[idx] = text;
+          state.intermediateIds[idx] = null;
+          if (targetInput) targetInput.value = text;
+        },
+        onResolved: ({ name, id }) => {
+          state.intermediateSteps[idx] = name;
+          state.intermediateIds[idx] = id;
+          if (targetInput) targetInput.value = name;
+        }
+      });
     });
   });
 }
@@ -501,6 +511,21 @@ function renderAutocompleteItems() {
   });
 }
 
+function openAutocompleteWithItems(inputEl, items, onSelect) {
+  if (!acDropdownEl || !inputEl || !Array.isArray(items) || items.length === 0) {
+    hideAutocomplete();
+    return;
+  }
+  acActiveInput = inputEl;
+  acActiveItems = items;
+  acHighlightedIdx = -1;
+  acOnSelectCb = onSelect;
+
+  renderAutocompleteItems();
+  positionAutocompleteDropdown(inputEl);
+  acDropdownEl.classList.remove('hidden');
+}
+
 function openAutocompleteForInput(inputEl, onSelect) {
   if (!acDropdownEl) return;
   const query = inputEl.value.trim();
@@ -515,14 +540,7 @@ function openAutocompleteForInput(inputEl, onSelect) {
     return;
   }
 
-  acActiveInput = inputEl;
-  acActiveItems = results;
-  acHighlightedIdx = -1;
-  acOnSelectCb = onSelect;
-
-  renderAutocompleteItems();
-  positionAutocompleteDropdown(inputEl);
-  acDropdownEl.classList.remove('hidden');
+  openAutocompleteWithItems(inputEl, results, onSelect);
 }
 
 function handleAutocompleteKeydown(e) {
@@ -566,12 +584,22 @@ function setupEventListeners() {
   document.querySelectorAll('.btn-mic[data-target]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetInput = document.getElementById(btn.dataset.target);
-      startSingleInputVoiceRecognition((transcript) => {
-        targetInput.value = transcript;
-        if (targetInput === startPlayerInput) state.startPlayerId = null;
-        if (targetInput === endPlayerInput) state.endPlayerId = null;
-        updateCustomChallengeBanner();
-      }, btn);
+      startSingleInputVoiceRecognition({
+        inputEl: targetInput,
+        buttonEl: btn,
+        onInterim: (text) => {
+          targetInput.value = text;
+          if (targetInput === startPlayerInput) state.startPlayerId = null;
+          if (targetInput === endPlayerInput) state.endPlayerId = null;
+          updateCustomChallengeBanner();
+        },
+        onResolved: ({ name, id }) => {
+          targetInput.value = name;
+          if (targetInput === startPlayerInput) state.startPlayerId = id;
+          if (targetInput === endPlayerInput) state.endPlayerId = id;
+          updateCustomChallengeBanner();
+        }
+      });
     });
   });
 
@@ -587,14 +615,6 @@ function setupEventListeners() {
 
   startPlayerInput.addEventListener('input', updateCustomChallengeBanner);
   endPlayerInput.addEventListener('input', updateCustomChallengeBanner);
-
-  btnDictateFullChain.addEventListener('click', () => {
-    if (state.isListeningFullChain) {
-      stopVoiceRecognition();
-    } else {
-      startFullChainVoiceRecognition();
-    }
-  });
 
   document.getElementById('btnStopVoice').addEventListener('click', () => {
     stopVoiceRecognition();
@@ -698,7 +718,7 @@ function applyChallenge(challenge) {
 }
 
 // ============================================================================
-// AHOTS EZAGUTZA (Web Speech API)
+// AHOTS EZAGUTZA + AA INTERPRETATZAILE FONETIKOA (Web Speech API -> Groq + DB)
 // ============================================================================
 function getSpeechRecognitionInstance() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -709,7 +729,7 @@ function getSpeechRecognitionInstance() {
   const recognition = new SpeechRecognition();
   recognition.lang = 'eu-ES';
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
+  recognition.maxAlternatives = 5;
   return recognition;
 }
 
@@ -720,84 +740,104 @@ function stopVoiceRecognition() {
     } catch (_) {}
     state.activeSpeechRecognition = null;
   }
-  state.isListeningFullChain = false;
   voiceBanner.classList.add('hidden');
-  btnDictateFullChain.classList.remove('listening');
   document.querySelectorAll('.btn-mic.listening').forEach((b) => b.classList.remove('listening'));
 }
 
-function startSingleInputVoiceRecognition(onResultCallback, buttonEl) {
+function startSingleInputVoiceRecognition({ inputEl, buttonEl, onInterim, onResolved }) {
   stopVoiceRecognition();
+  hideAutocomplete();
   const recognition = getSpeechRecognitionInstance();
   if (!recognition) return;
 
   state.activeSpeechRecognition = recognition;
   buttonEl.classList.add('listening');
   voiceBanner.classList.remove('hidden');
-  voiceBannerTitle.textContent = '🎤 Futbolari bat ahotsez sartzen...';
+  voiceBannerTitle.textContent = '🎤 Futbolaria ahotsez sartzen...';
   voiceBannerTranscript.textContent = 'Esan jokalariaren izena ozen';
 
-  recognition.onresult = (event) => {
-    const transcript = Array.from(event.results)
-      .map((r) => r[0].transcript)
-      .join(' ')
-      .trim();
-    voiceBannerTranscript.textContent = `"${transcript}"`;
-    onResultCallback(capitalizeWords(transcript));
-  };
-
-  recognition.onerror = () => {
-    stopVoiceRecognition();
-  };
-
-  recognition.onend = () => {
-    stopVoiceRecognition();
-  };
-
-  recognition.start();
-}
-
-function startFullChainVoiceRecognition() {
-  stopVoiceRecognition();
-  const recognition = getSpeechRecognitionInstance();
-  if (!recognition) return;
-
-  recognition.continuous = true;
-  state.activeSpeechRecognition = recognition;
-  state.isListeningFullChain = true;
-
-  btnDictateFullChain.classList.add('listening');
-  voiceBanner.classList.remove('hidden');
-  voiceBannerTitle.textContent = '🎙️ Tarteko katebegiak jarraian entzuten...';
-  voiceBannerTranscript.textContent = 'Esan jokalariak "gero", "ondoren", "eta" edo eten batekin bereiziz (adib: "Iniesta gero Casillas")';
+  let latestTranscript = '';
+  let latestAlternatives = [];
+  let hadError = false;
 
   recognition.onresult = (event) => {
-    const rawTranscript = Array.from(event.results)
-      .map((r) => r[0].transcript)
-      .join(' ')
-      .trim();
+    const primaryParts = [];
+    const altSet = new Set();
 
-    voiceBannerTranscript.textContent = `"${rawTranscript}"`;
+    for (let i = 0; i < event.results.length; i++) {
+      const res = event.results[i];
+      if (res[0]?.transcript) primaryParts.push(res[0].transcript.trim());
+      for (let j = 0; j < Math.min(res.length, 5); j++) {
+        const t = (res[j]?.transcript || '').trim();
+        if (t) altSet.add(t);
+      }
+    }
 
-    // Euskarazko zein gaztelaniazko lokailuen bidez bereizi ("gero", "ondoren", "eta", "luego", "y")
-    const players = rawTranscript
-      .split(/\b(?:gero|ondoren|eta|luego|despu[eé]s|con)\b|[,;\-→]+/i)
-      .map((s) => capitalizeWords(s.trim()))
-      .filter((s) => s.length >= 2);
-
-    if (players.length > 0) {
-      state.intermediateSteps = players;
-      state.intermediateIds = players.map(() => null);
-      renderIntermediateSteps();
+    latestTranscript = primaryParts.join(' ').trim();
+    latestAlternatives = Array.from(altSet);
+    if (latestTranscript) {
+      voiceBannerTranscript.textContent = `"${latestTranscript}"`;
+      if (typeof onInterim === 'function') {
+        onInterim(capitalizeWords(latestTranscript));
+      }
     }
   };
 
   recognition.onerror = () => {
+    hadError = true;
     stopVoiceRecognition();
   };
 
-  recognition.onend = () => {
-    stopVoiceRecognition();
+  recognition.onend = async () => {
+    state.activeSpeechRecognition = null;
+    document.querySelectorAll('.btn-mic.listening').forEach((b) => b.classList.remove('listening'));
+
+    if (hadError || !latestTranscript || latestTranscript.length < 2) {
+      voiceBanner.classList.add('hidden');
+      return;
+    }
+
+    // AA + DB bilatzaile fonetikoa aktibatu jokalari zehatza lotzeko
+    voiceBanner.classList.remove('hidden');
+    voiceBannerTitle.textContent = '🧠 AA jokalaria bilatzen datu-basean...';
+    voiceBannerTranscript.textContent = `"${latestTranscript}"`;
+
+    try {
+      const apiKey = getStoredApiKey();
+      const resolved = await resolveSpokenPlayerName(latestTranscript, latestAlternatives, apiKey);
+      voiceBanner.classList.add('hidden');
+
+      if (resolved.best) {
+        if (typeof onResolved === 'function') {
+          onResolved({ name: resolved.best.name, id: resolved.best.id });
+        }
+
+        const rawLower = latestTranscript.toLowerCase();
+        const bestLower = resolved.best.name.toLowerCase();
+        if (rawLower !== bestLower) {
+          showToast(`🎙️ "${latestTranscript}" → ${resolved.best.name}`);
+        }
+
+        // Homonimoa edo hainbat hautagai fonetiko badaude, ireki desplegablea 1 kliketan aldatzeko
+        if (resolved.ambiguous && resolved.suggestions.length > 1 && inputEl) {
+          openAutocompleteWithItems(inputEl, resolved.suggestions, (picked) => {
+            if (typeof onResolved === 'function') {
+              onResolved({ name: picked.name, id: picked.id });
+            }
+          });
+        }
+      } else if (resolved.fallbackText) {
+        const cleanFallback = capitalizeWords(resolved.fallbackText);
+        if (typeof onResolved === 'function') {
+          onResolved({ name: cleanFallback, id: null });
+        }
+        if (cleanFallback.toLowerCase() !== latestTranscript.toLowerCase()) {
+          showToast(`🎙️ "${latestTranscript}" → ${cleanFallback}`);
+        }
+      }
+    } catch (_) {
+      voiceBanner.classList.add('hidden');
+    }
   };
 
   recognition.start();
