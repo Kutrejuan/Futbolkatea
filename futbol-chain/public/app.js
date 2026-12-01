@@ -232,18 +232,46 @@ function loadChallengeFromUrlOrDefault() {
     state.intermediateSteps = [''];
     state.intermediateIds = [null];
     challengeDescription.textContent = `🎯 LAGUNEN ERRONKA: ${fromParam} ↔ ${toParam}`;
-  } else {
-    const daily = getDailyChallengeForToday();
-    startPlayerInput.value = daily.start;
-    endPlayerInput.value = daily.end;
+    return;
+  }
+
+  // Anti-F5 babesa: bolada aktiboa badago eta aurreko erronka osatu gabe geratu bazen, berreskuratu erronka bera!
+  const stats = loadDeviceStats();
+  if (
+    stats.currentStreak > 0 &&
+    stats.pendingChallenge &&
+    stats.pendingChallenge.start &&
+    stats.pendingChallenge.end &&
+    !stats.scoredChallengeKeys.includes(stats.pendingChallenge.challengeKey)
+  ) {
+    const p = stats.pendingChallenge;
+    startPlayerInput.value = p.start;
+    endPlayerInput.value = p.end;
     state.startPlayerId = null;
     state.endPlayerId = null;
-    state.currentMode = 'daily';
-    state.currentChallengeKey = daily.challengeKey;
+    state.currentMode = p.mode || 'erraza';
+    state.currentChallengeKey = p.challengeKey;
     state.intermediateSteps = [''];
     state.intermediateIds = [null];
-    challengeDescription.textContent = daily.hint;
+    challengeDescription.textContent = p.hint || `🎯 ${p.start} ↔ ${p.end}`;
+    const matchingBtn =
+      p.mode === 'daily'
+        ? document.getElementById('btnDailyChallenge')
+        : document.querySelector(`[data-difficulty="${p.mode}"]`);
+    if (matchingBtn) setActiveChip(matchingBtn);
+    return;
   }
+
+  const daily = getDailyChallengeForToday();
+  startPlayerInput.value = daily.start;
+  endPlayerInput.value = daily.end;
+  state.startPlayerId = null;
+  state.endPlayerId = null;
+  state.currentMode = 'daily';
+  state.currentChallengeKey = daily.challengeKey;
+  state.intermediateSteps = [''];
+  state.intermediateIds = [null];
+  challengeDescription.textContent = daily.hint;
 }
 
 // Tarteko katebegien kutxa dinamikoak marraztu
@@ -655,15 +683,19 @@ function setupEventListeners() {
   });
 
   document.getElementById('btnDailyChallenge').addEventListener('click', (e) => {
-    setActiveChip(e.currentTarget);
-    applyChallenge(getDailyChallengeForToday());
+    const btn = e.currentTarget;
+    if (applyChallenge(getDailyChallengeForToday())) {
+      setActiveChip(btn);
+    }
   });
 
   document.querySelectorAll('[data-difficulty]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      setActiveChip(e.currentTarget);
+      const targetBtn = e.currentTarget;
       const diff = btn.dataset.difficulty;
-      applyChallenge(generateRandomChallengeByDifficulty(diff));
+      if (applyChallenge(generateRandomChallengeByDifficulty(diff))) {
+        setActiveChip(targetBtn);
+      }
     });
   });
 
@@ -765,19 +797,64 @@ function setActiveChip(activeBtn) {
 }
 
 function applyChallenge(challenge) {
+  const stats = loadDeviceStats();
+  const nextMode = challenge.mode || 'erraza';
+  const nextKey = challenge.challengeKey || makeChallengeKey(nextMode, challenge.start, challenge.end);
+
+  // Anti-saltatze araua: bolada aktiboa badago eta aurreko erronka osatu gabe badago, aldatzeak bolada hausten du!
+  const hasUnresolvedPending =
+    stats.currentStreak > 0 &&
+    stats.pendingChallenge &&
+    stats.pendingChallenge.challengeKey &&
+    !stats.scoredChallengeKeys.includes(stats.pendingChallenge.challengeKey) &&
+    stats.pendingChallenge.challengeKey !== nextKey;
+
+  if (hasUnresolvedPending) {
+    const okToSkip = window.confirm(
+      `⚠️ Bolada aktiboa duzu (⚡ ${stats.currentStreak} jarraian)!\n\nAurreko erronka osatu gabe beste bat aukeratzen baduzu, zure bolada 0ra itzuliko da. Ziur zaude erronka berria nahi duzula?`
+    );
+    if (!okToSkip) {
+      return false;
+    }
+    const prevStreak = stats.currentStreak;
+    stats.currentStreak = 0;
+    stats.currentStreakPoints = 0;
+    stats.gamesPlayed += 1;
+    stats.pendingChallenge = null;
+    saveDeviceStats(stats);
+    refreshTopbarStreakBadge();
+    showToast(`💔 Erronka saltatzeagatik bolada hautsi da (${prevStreak} → 0)`);
+  }
+
   startPlayerInput.value = challenge.start;
   endPlayerInput.value = challenge.end;
   state.startPlayerId = null;
   state.endPlayerId = null;
-  state.currentMode = challenge.mode || 'erraza';
-  state.currentChallengeKey = challenge.challengeKey || makeChallengeKey(state.currentMode, challenge.start, challenge.end);
+  state.currentMode = nextMode;
+  state.currentChallengeKey = nextKey;
   state.intermediateSteps = [''];
   state.intermediateIds = [null];
   hideAutocomplete();
   const emojiPrefix = challenge.hint && /^[🎯🔥🟢🟡🟠🔴]/.test(challenge.hint.trim()) ? '' : '🎯 ';
-  challengeDescription.textContent = `${emojiPrefix}${challenge.hint}`;
+  const finalHint = `${emojiPrefix}${challenge.hint}`;
+  challengeDescription.textContent = finalHint;
   resultSection.classList.add('hidden');
   renderIntermediateSteps();
+
+  // Gorde erronka hau "konprometitutako erronka" gisa (ez bada jada puntuatua)
+  const freshStats = loadDeviceStats();
+  if (nextMode !== 'custom' && !freshStats.scoredChallengeKeys.includes(nextKey)) {
+    freshStats.pendingChallenge = {
+      start: challenge.start,
+      end: challenge.end,
+      mode: nextMode,
+      challengeKey: nextKey,
+      hint: finalHint
+    };
+    saveDeviceStats(freshStats);
+  }
+
+  return true;
 }
 
 // ============================================================================
@@ -1162,7 +1239,8 @@ function getDefaultStats() {
     gamesWon: 0,
     crowns: 0,
     starDist: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    scoredChallengeKeys: []
+    scoredChallengeKeys: [],
+    pendingChallenge: null
   };
 }
 
@@ -1240,6 +1318,7 @@ function processScoreAndStreaks(result, rating) {
     stats.gamesPlayed += 1;
     stats.currentStreak = 0;
     stats.currentStreakPoints = 0;
+    stats.pendingChallenge = null;
     saveDeviceStats(stats);
     refreshTopbarStreakBadge();
     return {
@@ -1285,6 +1364,7 @@ function processScoreAndStreaks(result, rating) {
       stats.scoredChallengeKeys = stats.scoredChallengeKeys.slice(-80);
     }
   }
+  stats.pendingChallenge = null;
 
   // Eguneko Erronkako bolada (egun jarraian)
   if (mode === 'daily') {
