@@ -4,7 +4,7 @@ import {
   searchLocalPlayers,
   isLocalDbTier1,
   resolveSpokenPlayerName
-} from './gemini-engine.js?v=45';
+} from './gemini-engine.js?v=46';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -727,7 +727,9 @@ function getSpeechRecognitionInstance() {
     return null;
   }
   const recognition = new SpeechRecognition();
-  recognition.lang = 'eu-ES';
+  // es-ES erabiltzen dugu mikrofonoan futbolarien izen internazionalen hiztegia askoz handiagoa delako
+  // (eu-ES-ek "Tchouaméni" -> "Txomin" bihurtzen zuen; es-ES-ek euskal abizenak eta nazioartekoak hobeto ezagutzen ditu)
+  recognition.lang = 'es-ES';
   recognition.interimResults = true;
   recognition.maxAlternatives = 5;
   return recognition;

@@ -1929,26 +1929,44 @@ async function askGroqForSpokenFootballers(rawTranscript, alternatives, apiKey) 
   if (!apiKey || !apiKey.trim().startsWith('gsk_')) return [];
   const trimmedKey = apiKey.trim();
 
-  // Eredu azkarrenak lehenetsi (llama-3.1-8b-instant ~200ms)
+  // Eredu adimentsu eta azkarrak lehenetsi (llama-4-scout / maverick / gpt-oss-20b askoz hobeak dira fonetikan 8b baino)
   const discovered = await discoverGroqModels(trimmedKey);
-  const fastOrder = ['llama-3.1-8b-instant', 'openai/gpt-oss-20b', ...discovered].filter(
-    (v, i, arr) => arr.indexOf(v) === i
+  const preferredVoiceModels = [
+    'meta-llama/llama-4-scout-17b-16e-instruct',
+    'meta-llama/llama-4-maverick-17b-128e-instruct',
+    'openai/gpt-oss-20b',
+    'llama-3.1-8b-instant',
+    ...discovered
+  ];
+  const fastOrder = preferredVoiceModels.filter(
+    (v, i, arr) => arr.indexOf(v) === i && (discovered.includes(v) || v === 'llama-3.1-8b-instant')
   );
 
   const altsClean = [...new Set([rawTranscript, ...(alternatives || [])].map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 5);
 
-  const userPrompt = `El reconocimiento de voz en euskera/español (eu-ES) ha transcrito esto cuando el usuario dijo el nombre o apodo de un futbolista profesional (actual o histórico):
+  const userPrompt = `El reconocimiento de voz ha escuchado esto cuando un usuario dijo el nombre o apodo de un futbolista profesional (actual 2026 o histórico), y a veces deforma apellidos extranjeros convirtiéndolos en palabras comunes en español o euskera:
 Transcripción principal: "${rawTranscript}"
 Alternativas escuchadas: ${JSON.stringify(altsClean)}
 
-Identifica a qué futbolista(s) se refiere fonéticamente (por ejemplo: "chesni" -> "Wojciech Szczęsny", "chumeni" -> "Aurélien Tchouaméni", "jaland" -> "Erling Haaland", "la cabra" -> "Lionel Messi", "casiyas" -> "Iker Casillas", "blajovich" -> "Dušan Vlahović").
+Ejemplos de deformaciones típicas de voz -> futbolista real:
+- "txomin" / "chumeni" / "suameni" / "choameni" -> "Aurélien Tchouaméni"
+- "chesni" / "eschesni" -> "Wojciech Szczęsny"
+- "en papel" / "embape" -> "Kylian Mbappé"
+- "jaland" / "haland" -> "Erling Haaland"
+- "cuaraskelia" / "baraskelia" -> "Khvicha Kvaratskhelia"
+- "blajovich" / "flajobich" -> "Dušan Vlahović"
+- "odegar" -> "Martin Ødegaard"
+- "la cabra" / "goat" -> "Lionel Messi"
+- "casiyas" -> "Iker Casillas"
+
+Piensa SIEMPRE primero en futbolistas famosos de élite (Real Madrid, Barça, LaLiga, Premier, Serie A, Bundesliga, Champions, selecciones) cuyo nombre o apellido SUENE parecido fonéticamente a "${rawTranscript}".
 Devuelve SOLO JSON válido con hasta 3 nombres oficiales ordenados de más a menos probable:
 {"candidates": ["Nombre Completo 1", "Nombre Completo 2", "Nombre Completo 3"]}`;
 
   for (const model of fastOrder.slice(0, 2)) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         signal: controller.signal,
