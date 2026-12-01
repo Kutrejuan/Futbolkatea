@@ -501,7 +501,7 @@ export async function loadPlayersDatabase() {
 
   localDbPromise = (async () => {
     try {
-      const resp = await fetch('./players-db.json?v=41');
+      const resp = await fetch('./players-db.json?v=47');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const raw = await resp.json();
       const teams = Array.isArray(raw.teams) ? raw.teams : [];
@@ -2024,6 +2024,43 @@ export async function resolveSpokenPlayerName(rawTranscript, alternatives = [], 
       );
       if (isStrongExact) {
         const mapped = exactMatches.slice(0, 6).map((p) => ({
+          id: p.id,
+          name: p.name,
+          disambig: p.disambig,
+          tier: p.tier,
+          matchedAlias: null
+        }));
+        return {
+          raw: cleanedRaw,
+          best: mapped[0],
+          suggestions: mapped,
+          fallbackText: mapped[0].name,
+          viaAI: false,
+          ambiguous: mapped.length > 1
+        };
+      }
+    }
+  }
+
+  // 1B. Bat etortze fonetiko zehatza mote pertsonalizatuetan (adib. "Leba"->"Leva", "Gorrocha"->"Gorrotxa", "Makinli"->"Maquinli")
+  //     Groq-i galdetu AURRETIK, mote pribatuak %100ean ezagutzeko (0ms)!
+  if (localDbState) {
+    for (const v of variants) {
+      const qPhon = phoneticKey(v).replace(/\s+/g, '');
+      if (qPhon.length < 3) continue;
+      const aliasPhonMatches = [];
+      for (const p of localDbState.players) {
+        if (!p.aliases || p.aliases.length === 0) continue;
+        if (!p._phonAliases) {
+          p._phonAliases = p.aliases.map((a) => phoneticKey(a).replace(/\s+/g, '')).filter(Boolean);
+        }
+        if (p._phonAliases.includes(qPhon)) {
+          aliasPhonMatches.push(p);
+        }
+      }
+      if (aliasPhonMatches.length > 0) {
+        aliasPhonMatches.sort((a, b) => b.pop - a.pop);
+        const mapped = aliasPhonMatches.slice(0, 6).map((p) => ({
           id: p.id,
           name: p.name,
           disambig: p.disambig,

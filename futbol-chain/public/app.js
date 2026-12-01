@@ -4,7 +4,7 @@ import {
   searchLocalPlayers,
   isLocalDbTier1,
   resolveSpokenPlayerName
-} from './gemini-engine.js?v=46';
+} from './gemini-engine.js?v=47';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
