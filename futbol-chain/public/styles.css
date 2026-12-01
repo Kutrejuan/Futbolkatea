@@ -1210,6 +1210,87 @@ h1, h2, h3, .node-badge, .section-tag {
   color: var(--text-muted);
 }
 
+/* Autocompletado flotante de futbolistas */
+.autocomplete-dropdown {
+  position: absolute;
+  z-index: 120;
+  background: rgba(8, 24, 18, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7), 0 0 18px rgba(16, 185, 129, 0.16);
+  overflow: hidden;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.autocomplete-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.68rem 0.9rem;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+
+.autocomplete-item:last-child {
+  border-bottom: none;
+}
+
+.autocomplete-item:hover,
+.autocomplete-item.active {
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.autocomplete-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.autocomplete-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #f9fafb;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.autocomplete-alias-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.autocomplete-disambig {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* Toast */
 .toast {
   position: fixed;

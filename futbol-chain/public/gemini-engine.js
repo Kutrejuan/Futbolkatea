@@ -464,17 +464,389 @@ const POP_CULTURE_NICKNAMES = {
   'bambino': 'Antonio Cassano'
 };
 
-function stripAccents(str) {
-  return String(str)
+export function stripAccents(str) {
+  return String(str || '')
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
     .replace(/ł/g, 'l')
     .replace(/ø/g, 'o')
     .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
     .replace(/đ/g, 'd')
+    .replace(/ð/g, 'd')
+    .replace(/þ/g, 'th')
+    .replace(/ı/g, 'i')
     .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[-–—]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
+}
+
+function stripAccentsCompact(str) {
+  return stripAccents(str).replace(/[^a-z0-9]/g, '');
+}
+
+// ============================================================================
+// BASE DE DATOS LOCAL (public/players-db.json — 5.200+ futbolari ofizial)
+// - Autokonpletatze ultrazkarra (<1ms), azentu eta ikur berezirik gabe
+// - Egiaztapen matematikoa + BFS biderik motzena lokalean (Groq soilik kanpoko jokalarientzat)
+// ============================================================================
+let localDbState = null;
+let localDbPromise = null;
+
+export async function loadPlayersDatabase() {
+  if (localDbState) return localDbState;
+  if (localDbPromise) return localDbPromise;
+
+  localDbPromise = (async () => {
+    try {
+      const resp = await fetch('./players-db.json?v=41');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const raw = await resp.json();
+      const teams = Array.isArray(raw.teams) ? raw.teams : [];
+      const teamNameToId = new Map();
+      teams.forEach((t, idx) => teamNameToId.set(t.toLowerCase(), idx));
+
+      const players = [];
+      const byId = new Map();
+      const teamToPlayers = new Map();
+      const tier1Set = new Set();
+
+      for (const rp of raw.players || []) {
+        const stints = (rp.s || []).map(([tid, s, e]) => [teams[tid] || '', s, e]).filter((x) => x[0]);
+        const teamIds = [...new Set((rp.s || []).map((x) => x[0]))];
+        const normName = stripAccents(rp.n);
+        const compactName = stripAccentsCompact(rp.n);
+        const tokens = normName.split(' ').filter(Boolean);
+        const aliases = Array.isArray(rp.a) ? rp.a : [];
+        const normAliases = aliases.map((a) => ({
+          raw: a,
+          norm: stripAccents(a),
+          compact: stripAccentsCompact(a)
+        }));
+
+        const pObj = {
+          id: rp.id,
+          name: rp.n,
+          tier: rp.t || 3,
+          pop: rp.p || 10,
+          disambig: rp.d || null,
+          aliases,
+          normAliases,
+          normName,
+          compactName,
+          tokens,
+          stints,
+          teamIds
+        };
+
+        players.push(pObj);
+        byId.set(pObj.id, pObj);
+        if (pObj.tier === 1) tier1Set.add(normName);
+
+        for (const tid of teamIds) {
+          let list = teamToPlayers.get(tid);
+          if (!list) {
+            list = [];
+            teamToPlayers.set(tid, list);
+          }
+          list.push(pObj);
+        }
+      }
+
+      localDbState = {
+        version: raw.version || '',
+        teams,
+        teamNameToId,
+        players,
+        byId,
+        teamToPlayers,
+        tier1Set
+      };
+      return localDbState;
+    } catch (err) {
+      console.warn('Ezin izan da players-db.json kargatu, fallback modua erabiliko da:', err);
+      localDbPromise = null;
+      return null;
+    }
+  })();
+
+  return localDbPromise;
+}
+
+export function isLocalDbReady() {
+  return Boolean(localDbState);
+}
+
+export function isLocalDbTier1(playerName) {
+  if (!localDbState) return false;
+  return localDbState.tier1Set.has(stripAccents(playerName));
+}
+
+export function getLocalDbPlayerById(id) {
+  if (!localDbState || !id) return null;
+  return localDbState.byId.get(id) || null;
+}
+
+export function searchLocalPlayers(query, limit = 6) {
+  if (!localDbState) return [];
+  const qNorm = stripAccents(query);
+  const qCompact = stripAccentsCompact(query);
+  if (qNorm.length < 2 && qCompact.length < 2) return [];
+
+  const qTokens = qNorm.split(' ').filter(Boolean);
+  const scored = [];
+
+  for (const p of localDbState.players) {
+    let baseScore = 0;
+    let matchedAlias = null;
+
+    if (p.normName === qNorm || p.compactName === qCompact) {
+      baseScore = 1000;
+    } else {
+      // Mote zehatza (adib. "GOAT", "Cabra", "CR7", "Cuti", "Dibu")
+      for (const al of p.normAliases) {
+        if (al.norm === qNorm || al.compact === qCompact) {
+          baseScore = 960;
+          matchedAlias = al.raw;
+          break;
+        }
+      }
+    }
+
+    if (baseScore === 0) {
+      if (p.normName.startsWith(qNorm)) {
+        baseScore = 760;
+      } else if (p.tokens.some((t) => t.startsWith(qNorm))) {
+        baseScore = 680;
+      } else if (
+        qTokens.length > 1 &&
+        qTokens.every((qt) => p.tokens.some((t) => t.startsWith(qt)) || p.normAliases.some((al) => al.norm.includes(qt)))
+      ) {
+        baseScore = 640;
+      } else {
+        for (const al of p.normAliases) {
+          if (al.norm.startsWith(qNorm) || al.compact.startsWith(qCompact)) {
+            baseScore = 620;
+            matchedAlias = al.raw;
+            break;
+          }
+        }
+      }
+    }
+
+    if (baseScore === 0) {
+      if (p.normName.includes(qNorm) || (qCompact.length >= 3 && p.compactName.includes(qCompact))) {
+        baseScore = 400;
+      } else {
+        for (const al of p.normAliases) {
+          if (al.norm.includes(qNorm) || (qCompact.length >= 3 && al.compact.includes(qCompact))) {
+            baseScore = 360;
+            matchedAlias = al.raw;
+            break;
+          }
+        }
+      }
+    }
+
+    // Ortografia akats txikientzako tolerantzia (adib. "lewandoski", "casiyas", "szcesny")
+    if (baseScore === 0 && qNorm.length >= 5 && qTokens.length === 1) {
+      for (const tok of p.tokens) {
+        if (Math.abs(tok.length - qNorm.length) <= 2 && tok[0] === qNorm[0]) {
+          const dist = levenshteinDistance(qNorm, tok);
+          if (dist <= 1) {
+            baseScore = 220;
+            break;
+          }
+        }
+      }
+    }
+
+    if (baseScore > 0) {
+      scored.push({
+        player: p,
+        score: baseScore + p.pop * 1.5,
+        matchedAlias
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((item) => ({
+    id: item.player.id,
+    name: item.player.name,
+    disambig: item.player.disambig,
+    tier: item.player.tier,
+    matchedAlias: item.matchedAlias
+  }));
+}
+
+function resolveLocalDbCandidates(rawInput, selectedId = null) {
+  if (!localDbState) return [];
+  if (selectedId && localDbState.byId.has(selectedId)) {
+    return [localDbState.byId.get(selectedId)];
+  }
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) return [];
+
+  const resolvedNick = resolvePopNickname(trimmed);
+  const qNorms = [...new Set([stripAccents(trimmed), stripAccents(resolvedNick)])].filter(Boolean);
+  const qCompacts = [...new Set([stripAccentsCompact(trimmed), stripAccentsCompact(resolvedNick)])].filter(Boolean);
+
+  // 1. Bat etortze zehatza izenean edo motean
+  const exact = [];
+  for (const p of localDbState.players) {
+    if (
+      qNorms.includes(p.normName) ||
+      qCompacts.includes(p.compactName) ||
+      p.normAliases.some((al) => qNorms.includes(al.norm) || qCompacts.includes(al.compact))
+    ) {
+      exact.push(p);
+    }
+  }
+  if (exact.length > 0) {
+    exact.sort((a, b) => b.pop - a.pop);
+    return exact;
+  }
+
+  // 2. Abizen bakarra edo token zehatz guztiak (adib. "Mbappe", "Casillas", "Williams", "Vlahovic")
+  const primaryNorm = qNorms[qNorms.length - 1];
+  const qTokens = primaryNorm.split(' ').filter((w) => w.length >= 3);
+  if (qTokens.length > 0) {
+    const tokenMatches = localDbState.players.filter((p) =>
+      qTokens.every((qt) => p.tokens.some((pt) => pt === qt || (qt.length >= 5 && pt.length >= 5 && levenshteinDistance(qt, pt) <= 1)))
+    );
+    if (tokenMatches.length > 0 && tokenMatches.length <= 12) {
+      tokenMatches.sort((a, b) => b.pop - a.pop);
+      return tokenMatches;
+    }
+  }
+
+  return [];
+}
+
+function computeFullDbShortestPathBFS(startName, startStints, endName, endStints, startId = null, endId = null) {
+  if (!startStints?.length || !endStints?.length) return null;
+
+  const direct = findStintsOverlap(startStints, endStints);
+  if (direct) {
+    return {
+      chain: [startName, endName],
+      stepsCount: 1,
+      steps: [{ from: startName, to: endName, teams: direct.teams, period: direct.period }]
+    };
+  }
+
+  if (!localDbState) {
+    return computeVerifiedShortestPathBFS(startName, startStints, endName, endStints);
+  }
+
+  const startNode = { id: startId || '__START__', name: startName, stints: startStints };
+  const endNode = { id: endId || '__END__', name: endName, stints: endStints };
+
+  const getTeamIdsForStints = (stints) => {
+    const ids = new Set();
+    for (const [tName] of stints) {
+      const tid = localDbState.teamNameToId.get(tName.toLowerCase());
+      if (tid !== undefined) ids.add(tid);
+    }
+    return ids;
+  };
+
+  const endTeamIds = getTeamIdsForStints(endStints);
+  const visited = new Set([startNode.id]);
+  const parent = new Map();
+  const queue = [{ node: startNode, depth: 0 }];
+  let foundParentOfEnd = null;
+  let head = 0;
+
+  while (head < queue.length) {
+    const { node: cur, depth } = queue[head++];
+    if (depth >= 5) continue;
+
+    const curTeamIds = cur.teamIds ? cur.teamIds : Array.from(getTeamIdsForStints(cur.stints));
+    const seenCandidatesThisNode = new Set();
+
+    for (const tid of curTeamIds) {
+      const mates = localDbState.teamToPlayers.get(tid);
+      if (!mates) continue;
+      for (const nb of mates) {
+        if (seenCandidatesThisNode.has(nb.id) || visited.has(nb.id)) continue;
+        seenCandidatesThisNode.add(nb.id);
+        if (!startId && nb.normName === stripAccents(startName)) continue;
+
+        const ov = findStintsOverlap(cur.stints, nb.stints);
+        if (!ov) continue;
+
+        if (endId && nb.id === endId) {
+          foundParentOfEnd = { node: cur, overlap: ov };
+          head = queue.length;
+          break;
+        }
+
+        visited.add(nb.id);
+        parent.set(nb.id, { prev: cur, overlap: ov });
+
+        // Azkartze-optimizazioa: nb-k helmugarekin talde komun bat badu, egiaztatu orain!
+        let sharesTeamWithEnd = false;
+        for (const nTid of nb.teamIds) {
+          if (endTeamIds.has(nTid)) {
+            sharesTeamWithEnd = true;
+            break;
+          }
+        }
+        if (sharesTeamWithEnd) {
+          const directToEnd = findStintsOverlap(nb.stints, endStints);
+          if (directToEnd) {
+            foundParentOfEnd = { node: nb, overlap: directToEnd };
+            head = queue.length;
+            break;
+          }
+        }
+
+        queue.push({ node: nb, depth: depth + 1 });
+      }
+      if (foundParentOfEnd) break;
+    }
+  }
+
+  if (!foundParentOfEnd) {
+    return computeVerifiedShortestPathBFS(startName, startStints, endName, endStints);
+  }
+
+  const chainNodes = [endNode.name];
+  const steps = [
+    {
+      from: foundParentOfEnd.node.name,
+      to: endNode.name,
+      teams: foundParentOfEnd.overlap.teams,
+      period: foundParentOfEnd.overlap.period
+    }
+  ];
+
+  let curNode = foundParentOfEnd.node;
+  while (curNode && curNode.id !== startNode.id) {
+    chainNodes.push(curNode.name);
+    const pInfo = parent.get(curNode.id);
+    if (!pInfo) break;
+    steps.push({
+      from: pInfo.prev.name,
+      to: curNode.name,
+      teams: pInfo.overlap.teams,
+      period: pInfo.overlap.period
+    });
+    curNode = pInfo.prev;
+  }
+  chainNodes.push(startNode.name);
+  chainNodes.reverse();
+  steps.reverse();
+
+  return {
+    chain: chainNodes,
+    stepsCount: steps.length,
+    steps
+  };
 }
 
 function resolvePopNickname(rawInput) {
@@ -985,25 +1357,63 @@ function autoResolveAmbiguousCandidatesInChain(chain) {
     if (bestConnections > 0) {
       entry.canonicalName = bestAlt.canonicalName;
       entry.stints = bestAlt.stints;
+      if (bestAlt.id) entry.id = bestAlt.id;
     }
   }
 }
 
-export async function gatherChainLiveContext(chain) {
+export async function gatherChainLiveContext(chain, selectedIds = []) {
   try {
-    const uniquePlayers = [...new Set(chain.map((p) => p.trim()).filter(Boolean))];
-    await Promise.all(uniquePlayers.map((p) => fetchLivePlayerContext(p)));
+    await loadPlayersDatabase();
+    const externalToFetch = [];
+
+    for (let i = 0; i < chain.length; i++) {
+      const raw = String(chain[i] || '').trim();
+      if (!raw) continue;
+      const cacheKey = raw.toLowerCase();
+      const selId = Array.isArray(selectedIds) ? selectedIds[i] || null : null;
+      const dbCands = resolveLocalDbCandidates(raw, selId);
+
+      if (dbCands.length > 0) {
+        const primary = dbCands[0];
+        parsedStintsCache.set(cacheKey, {
+          id: primary.id,
+          canonicalName: primary.name,
+          stints: primary.stints,
+          fromLocalDb: true,
+          alternates: dbCands.map((c) => ({
+            rawId: `localdb:${c.id}`,
+            id: c.id,
+            canonicalName: c.name,
+            stints: c.stints
+          }))
+        });
+      } else {
+        externalToFetch.push(raw);
+      }
+    }
+
+    const uniqueExternal = [...new Set(externalToFetch)];
+    if (uniqueExternal.length > 0) {
+      await Promise.all(uniqueExternal.map((p) => fetchLivePlayerContext(p)));
+    }
+
     // Desanbiguazioa exekutatu ETA ONDOREN eraiki liveContext testua benetako jokalari hautatuarekin!
     autoResolveAmbiguousCandidatesInChain(chain);
-    const finalSummaries = uniquePlayers.map((p) => {
+
+    const uniqueAll = [...new Set(chain.map((p) => p.trim()).filter(Boolean))];
+    const finalSummaries = uniqueAll.map((p) => {
       const entry = parsedStintsCache.get(p.toLowerCase());
       if (!entry) return '';
       const formattedStints = (entry.stints || []).map(([t, s, e]) => `${t} (${s}–${e})`).join(' ; ');
       return `=== JOKALARIA: "${entry.canonicalName}" ===\nKLUBAK ETA SELEKZIOAK: ${formattedStints}`;
     });
-    return finalSummaries.filter(Boolean).join('\n\n');
+    return {
+      liveContext: finalSummaries.filter(Boolean).join('\n\n'),
+      allInLocalDb: uniqueExternal.length === 0 && isLocalDbReady()
+    };
   } catch (_) {
-    return '';
+    return { liveContext: '', allInLocalDb: false };
   }
 }
 
@@ -1163,7 +1573,14 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
       parsed.steps[i].teams = 'Ez ziren taldekide izan';
       parsed.steps[i].period = '';
       if (!parsed.steps[i].explanation || /partaide izan ziren|lotura baliozkoa da|taldekide izan ziren/i.test(parsed.steps[i].explanation)) {
-        parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren denboraldi berean klub edo selekzio berean aritu (urte berean bata joan eta bestea iritsi bazen ere, ez zuten denboraldia partekatu).`;
+        // Begiratu ea talde berean baina garai ezberdinetan jokatu zuten azalpen argiagoa emateko
+        const teamsA = new Set((pA.stints || []).map((s) => s[0].toLowerCase()));
+        const sharedTeamDiffEra = (pB.stints || []).find((s) => teamsA.has(s[0].toLowerCase()));
+        if (sharedTeamDiffEra) {
+          parsed.steps[i].explanation = `${nameA} eta ${nameB} biak pasa ziren ${sharedTeamDiffEra[0]} taldetik, baina garai ezberdinetan (ez zuten denboraldi berean bat egin).`;
+        } else {
+          parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean taldekide izan.`;
+        }
       }
     } else if (!parsed.steps[i].explanation) {
       parsed.steps[i].explanation = `${nameA} eta ${nameB} ez ziren inoiz klub edo selekzio berean denboraldi berean aritu.`;
@@ -1292,29 +1709,59 @@ async function callGroqVerification(prompt, chain, precalculatedBfsPath, apiKey)
   throw lastError || new Error('Ezin izan da Groq API-arekin konektatu.');
 }
 
-export async function callGeminiVerification(chain, apiKey) {
-  if (!apiKey) {
-    throw new Error('API Gakoa falta da.');
-  }
+export async function callGeminiVerification(chain, apiKey, selectedIds = []) {
+  // 1. Egiaztatu lehenengo gure datu-base ofizialean (5.241+ jokalari); kanpoko jokalaria bada bakarrik jo Wikipediara!
+  const { liveContext, allInLocalDb } = await gatherChainLiveContext(chain, selectedIds);
 
-  const trimmedKey = apiKey.trim();
-
-  // 1. Deskargatu denbora errealean jokalarien ibilbide egituratua (DB + Wikipedia)
-  const liveContext = await gatherChainLiveContext(chain);
-
-  // 2. Kalkulatu MATEMATIKOKI (BFS algoritmoarekin) biderik motzena hasierako eta amaierako jokalarien artean!
+  // 2. Kalkulatu MATEMATIKOKI (BFS algoritmoarekin 5.241 jokalariren gainean!) biderik motzena
   const startEntry = parsedStintsCache.get(chain[0].trim().toLowerCase());
   const endEntry = parsedStintsCache.get(chain[chain.length - 1].trim().toLowerCase());
   const precalculatedBfsPath =
     startEntry && endEntry
-      ? computeVerifiedShortestPathBFS(
+      ? computeFullDbShortestPathBFS(
           startEntry.canonicalName,
           startEntry.stints,
           endEntry.canonicalName,
-          endEntry.stints
+          endEntry.stints,
+          startEntry.id || null,
+          endEntry.id || null
         )
       : null;
 
+  // 3. KATEKO JOKALARI GUZTIAK DATU-BASEAN BADAUDE -> Egiaztapen %100 lokala (0 haluzinazio, 0 Groq kontsumo!)
+  if (allInLocalDb) {
+    const localResult = enforceMathematicalTruth({}, chain, precalculatedBfsPath);
+    return {
+      ...localResult,
+      meta: {
+        model: 'FutbolKatea DB (VAR Matematikoa + BFS)',
+        source: 'local-db',
+        liveWikipediaInjected: false,
+        sources: []
+      }
+    };
+  }
+
+  // 4. KANPOKO JOKALARIAK DAUDE -> Groq / Gemini fallback-a erabili Wikipediako datuekin
+  if (!apiKey) {
+    // Gakorik ez badago baina Wikipediako stints-ak baditugu, VAR matematikoak erantzun dezake!
+    const hasAnyStints = chain.some((p) => parsedStintsCache.get(p.trim().toLowerCase())?.stints?.length > 0);
+    if (hasAnyStints) {
+      const mathResult = enforceMathematicalTruth({}, chain, precalculatedBfsPath);
+      return {
+        ...mathResult,
+        meta: {
+          model: 'VAR Matematikoa (Wikipedia + BFS)',
+          source: 'wiki-math',
+          liveWikipediaInjected: true,
+          sources: []
+        }
+      };
+    }
+    throw new Error('API Gakoa falta da kanpoko jokalaria egiaztatzeko.');
+  }
+
+  const trimmedKey = apiKey.trim();
   const prompt = buildVerifyPrompt(chain, liveContext);
 
   if (trimmedKey.startsWith('gsk_')) {

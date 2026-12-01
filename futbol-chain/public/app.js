@@ -1,4 +1,9 @@
-import { callGeminiVerification } from './gemini-engine.js?v=40';
+import {
+  callGeminiVerification,
+  loadPlayersDatabase,
+  searchLocalPlayers,
+  isLocalDbTier1
+} from './gemini-engine.js?v=41';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -116,6 +121,9 @@ function getDailyChallengeForToday() {
 // Aplikazioaren egoera
 const state = {
   intermediateSteps: ['Andrés Iniesta', 'Iker Casillas'],
+  intermediateIds: [null, null],
+  startPlayerId: null,
+  endPlayerId: null,
   lastResult: null,
   activeSpeechRecognition: null,
   isListeningFullChain: false
@@ -141,10 +149,12 @@ const btnDictateFullChain = document.getElementById('btnDictateFullChain');
 const toastEl = document.getElementById('toast');
 
 function init() {
+  loadPlayersDatabase();
   updateApiKeyIndicator();
   loadChallengeFromUrlOrDefault();
   renderIntermediateSteps();
   setupEventListeners();
+  setupAutocompleteSystem();
 }
 
 // Gako lehenetsia zatikatuta (GitHub-eko eskanerrak ez ezeztatzeko eta lagunek ezer konfiguratu behar ez izateko)
@@ -189,13 +199,19 @@ function loadChallengeFromUrlOrDefault() {
   if (fromParam && toParam) {
     startPlayerInput.value = fromParam;
     endPlayerInput.value = toParam;
+    state.startPlayerId = null;
+    state.endPlayerId = null;
     state.intermediateSteps = [''];
+    state.intermediateIds = [null];
     challengeDescription.textContent = `🎯 LAGUNEN ERRONKA: ${fromParam} ↔ ${toParam}`;
   } else {
     const daily = getDailyChallengeForToday();
     startPlayerInput.value = daily.start;
     endPlayerInput.value = daily.end;
+    state.startPlayerId = null;
+    state.endPlayerId = null;
     state.intermediateSteps = [''];
+    state.intermediateIds = [null];
     challengeDescription.textContent = daily.hint;
   }
 }
@@ -244,16 +260,25 @@ function renderIntermediateSteps() {
   });
 
   intermediateContainer.querySelectorAll('.step-dynamic-input').forEach((input) => {
+    const idx = Number(input.dataset.index);
     input.addEventListener('input', (e) => {
-      const idx = Number(e.target.dataset.index);
       state.intermediateSteps[idx] = e.target.value;
+      state.intermediateIds[idx] = null;
+      openAutocompleteForInput(input, (item) => {
+        state.intermediateSteps[idx] = item.name;
+        state.intermediateIds[idx] = item.id;
+      });
     });
+    input.addEventListener('keydown', handleAutocompleteKeydown);
+    input.addEventListener('blur', () => scheduleHideAutocomplete(input));
   });
 
   intermediateContainer.querySelectorAll('[data-remove-index]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.removeIndex);
       state.intermediateSteps.splice(idx, 1);
+      state.intermediateIds.splice(idx, 1);
+      hideAutocomplete();
       renderIntermediateSteps();
     });
   });
@@ -263,6 +288,7 @@ function renderIntermediateSteps() {
       const idx = Number(btn.dataset.stepIndex);
       startSingleInputVoiceRecognition((transcript) => {
         state.intermediateSteps[idx] = transcript;
+        state.intermediateIds[idx] = null;
         renderIntermediateSteps();
       }, btn);
     });
@@ -271,9 +297,190 @@ function renderIntermediateSteps() {
 
 function insertStepAt(index, initialValue = '') {
   state.intermediateSteps.splice(index, 0, initialValue);
+  state.intermediateIds.splice(index, 0, null);
+  hideAutocomplete();
   renderIntermediateSteps();
   const newInput = document.getElementById(`stepInput_${index}`);
   if (newInput) newInput.focus();
+}
+
+// ============================================================================
+// AUTOKONPLETATZE SISTEMA (Azentu eta ikur berezirik gabe + Homonimoentzat bakarrik pista)
+// ============================================================================
+let acDropdownEl = null;
+let acActiveInput = null;
+let acActiveItems = [];
+let acHighlightedIdx = -1;
+let acOnSelectCb = null;
+let acBlurTimer = null;
+
+function setupAutocompleteSystem() {
+  if (!acDropdownEl) {
+    acDropdownEl = document.createElement('div');
+    acDropdownEl.id = 'playerAutocompleteList';
+    acDropdownEl.className = 'autocomplete-dropdown hidden';
+    acDropdownEl.setAttribute('role', 'listbox');
+    document.body.appendChild(acDropdownEl);
+  }
+
+  startPlayerInput.addEventListener('input', () => {
+    state.startPlayerId = null;
+    openAutocompleteForInput(startPlayerInput, (item) => {
+      state.startPlayerId = item.id;
+      triggerCustomBannerFromInputs();
+    });
+  });
+  startPlayerInput.addEventListener('keydown', handleAutocompleteKeydown);
+  startPlayerInput.addEventListener('blur', () => scheduleHideAutocomplete(startPlayerInput));
+
+  endPlayerInput.addEventListener('input', () => {
+    state.endPlayerId = null;
+    openAutocompleteForInput(endPlayerInput, (item) => {
+      state.endPlayerId = item.id;
+      triggerCustomBannerFromInputs();
+    });
+  });
+  endPlayerInput.addEventListener('keydown', handleAutocompleteKeydown);
+  endPlayerInput.addEventListener('blur', () => scheduleHideAutocomplete(endPlayerInput));
+
+  window.addEventListener('resize', repositionAutocomplete);
+  window.addEventListener('scroll', repositionAutocomplete, { passive: true });
+}
+
+function triggerCustomBannerFromInputs() {
+  const startVal = startPlayerInput.value.trim() || '...';
+  const endVal = endPlayerInput.value.trim() || '...';
+  challengeDescription.textContent = `⚙️ PERTSONALIZATUA: ${startVal} ↔ ${endVal}`;
+  document.querySelectorAll('.challenge-menu-grid .btn-chip').forEach((b) => {
+    if (b.id !== 'btnShareChallenge') b.classList.remove('active');
+  });
+}
+
+function positionAutocompleteDropdown(inputEl) {
+  if (!acDropdownEl || !inputEl) return;
+  const anchor = inputEl.closest('.chain-node') || inputEl;
+  const rect = anchor.getBoundingClientRect();
+  acDropdownEl.style.top = `${rect.bottom + window.scrollY + 5}px`;
+  acDropdownEl.style.left = `${rect.left + window.scrollX}px`;
+  acDropdownEl.style.width = `${rect.width}px`;
+}
+
+function repositionAutocomplete() {
+  if (acActiveInput && acDropdownEl && !acDropdownEl.classList.contains('hidden')) {
+    positionAutocompleteDropdown(acActiveInput);
+  }
+}
+
+function hideAutocomplete() {
+  clearTimeout(acBlurTimer);
+  if (acDropdownEl) {
+    acDropdownEl.classList.add('hidden');
+    acDropdownEl.innerHTML = '';
+  }
+  acActiveInput = null;
+  acActiveItems = [];
+  acHighlightedIdx = -1;
+  acOnSelectCb = null;
+}
+
+function scheduleHideAutocomplete(inputEl) {
+  clearTimeout(acBlurTimer);
+  acBlurTimer = setTimeout(() => {
+    if (acActiveInput === inputEl) {
+      hideAutocomplete();
+    }
+  }, 160);
+}
+
+function selectAutocompleteItem(index) {
+  const item = acActiveItems[index];
+  if (!item || !acActiveInput) return;
+  const targetInput = acActiveInput;
+  const callback = acOnSelectCb;
+  targetInput.value = item.name;
+  hideAutocomplete();
+  if (typeof callback === 'function') {
+    callback(item);
+  }
+}
+
+function renderAutocompleteItems() {
+  if (!acDropdownEl) return;
+  acDropdownEl.innerHTML = '';
+  acActiveItems.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `autocomplete-item ${idx === acHighlightedIdx ? 'active' : ''}`;
+    btn.setAttribute('role', 'option');
+
+    const aliasHtml = item.matchedAlias
+      ? `<span class="autocomplete-alias-badge">${escapeHtml(item.matchedAlias)}</span>`
+      : '';
+    // ERABILTZAILEAREN ARAUA: Pista ('d') SOILIK homonimo anbiguoentzat!
+    const disambigHtml = item.disambig
+      ? `<span class="autocomplete-disambig">${escapeHtml(item.disambig)}</span>`
+      : '';
+
+    btn.innerHTML = `
+      <span class="autocomplete-main">
+        <span class="autocomplete-name">${escapeHtml(item.name)}</span>
+        ${aliasHtml}
+      </span>
+      ${disambigHtml}
+    `;
+
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      clearTimeout(acBlurTimer);
+      selectAutocompleteItem(idx);
+    });
+    acDropdownEl.appendChild(btn);
+  });
+}
+
+function openAutocompleteForInput(inputEl, onSelect) {
+  if (!acDropdownEl) return;
+  const query = inputEl.value.trim();
+  if (query.length < 2) {
+    hideAutocomplete();
+    return;
+  }
+
+  const results = searchLocalPlayers(query, 6);
+  if (!results || results.length === 0) {
+    hideAutocomplete();
+    return;
+  }
+
+  acActiveInput = inputEl;
+  acActiveItems = results;
+  acHighlightedIdx = -1;
+  acOnSelectCb = onSelect;
+
+  renderAutocompleteItems();
+  positionAutocompleteDropdown(inputEl);
+  acDropdownEl.classList.remove('hidden');
+}
+
+function handleAutocompleteKeydown(e) {
+  if (!acDropdownEl || acDropdownEl.classList.contains('hidden') || acActiveItems.length === 0) {
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    acHighlightedIdx = (acHighlightedIdx + 1) % acActiveItems.length;
+    renderAutocompleteItems();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    acHighlightedIdx = (acHighlightedIdx - 1 + acActiveItems.length) % acActiveItems.length;
+    renderAutocompleteItems();
+  } else if (e.key === 'Enter' && acHighlightedIdx >= 0) {
+    e.preventDefault();
+    selectAutocompleteItem(acHighlightedIdx);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    hideAutocomplete();
+  }
 }
 
 function setupEventListeners() {
@@ -287,6 +494,8 @@ function setupEventListeners() {
 
   document.getElementById('btnResetChain').addEventListener('click', () => {
     state.intermediateSteps = [''];
+    state.intermediateIds = [null];
+    hideAutocomplete();
     resultSection.classList.add('hidden');
     renderIntermediateSteps();
   });
@@ -296,6 +505,8 @@ function setupEventListeners() {
       const targetInput = document.getElementById(btn.dataset.target);
       startSingleInputVoiceRecognition((transcript) => {
         targetInput.value = transcript;
+        if (targetInput === startPlayerInput) state.startPlayerId = null;
+        if (targetInput === endPlayerInput) state.endPlayerId = null;
         updateCustomChallengeBanner();
       }, btn);
     });
@@ -412,7 +623,11 @@ function setActiveChip(activeBtn) {
 function applyChallenge(challenge) {
   startPlayerInput.value = challenge.start;
   endPlayerInput.value = challenge.end;
+  state.startPlayerId = null;
+  state.endPlayerId = null;
   state.intermediateSteps = [''];
+  state.intermediateIds = [null];
+  hideAutocomplete();
   const emojiPrefix = challenge.hint && /^[🎯🔥🟢🟡🟠🔴]/.test(challenge.hint.trim()) ? '' : '🎯 ';
   challengeDescription.textContent = `${emojiPrefix}${challenge.hint}`;
   resultSection.classList.add('hidden');
@@ -509,6 +724,7 @@ function startFullChainVoiceRecognition() {
 
     if (players.length > 0) {
       state.intermediateSteps = players;
+      state.intermediateIds = players.map(() => null);
       renderIntermediateSteps();
     }
   };
@@ -548,31 +764,30 @@ async function handleVerifyChain() {
   }
 
   const fullChain = [startPlayer, ...middlePlayers, endPlayer];
+  const selectedIds = [
+    state.startPlayerId,
+    ...state.intermediateSteps.map((s, idx) => (s.trim() ? state.intermediateIds[idx] || null : null)).filter((_, idx) => state.intermediateSteps[idx].trim() !== ''),
+    state.endPlayerId
+  ];
 
+  hideAutocomplete();
   btnVerifyChain.disabled = true;
   resultSection.classList.add('hidden');
   loadingSection.classList.remove('hidden');
+  const varAnimStartTime = Date.now();
+  const MIN_VAR_ANIM_MS = 1350;
 
   try {
     let verificationResult = null;
     const localKey = getStoredApiKey();
 
-    // 1. Deitu zuzenean nabigatzailetik gemini-engine v13 motor eguneratuari (Groq gakoa integratuta dagoenez,
-    //    ez dugu Vercel-eko serverless cache zaharraren menpe egon behar!)
-    if (localKey) {
-      verificationResult = await callGeminiVerification(fullChain, localKey);
-    } else {
-      const resp = await fetch('/api/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chain: fullChain, clientApiKey: localKey })
-      });
-      if (resp.ok) {
-        verificationResult = await resp.json();
-      } else {
-        const errJson = await resp.json().catch(() => ({}));
-        throw new Error(errJson?.error || 'Errorea zerbitzarian');
-      }
+    // 1. Lehenengo gure datu-base lokalean egiaztatu (5.241 jokalari + BFS); kanpoko jokalaria bada Groq fallback!
+    verificationResult = await callGeminiVerification(fullChain, localKey, selectedIds);
+
+    // Mantendu VAR eskanerraren animazioa gutxienez ~1,35 segundoz efektu dramatikoa ez galtzeko!
+    const elapsed = Date.now() - varAnimStartTime;
+    if (elapsed < MIN_VAR_ANIM_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MIN_VAR_ANIM_MS - elapsed));
     }
 
     state.lastResult = verificationResult;
@@ -674,7 +889,9 @@ function evaluateChainStarRating(result) {
   const fullChain = Array.isArray(result.correctedChain) ? result.correctedChain : [];
   const middlePlayers = fullChain.slice(1, -1);
 
-  const nonTypicalPlayer = middlePlayers.find((p) => !TIER1_NORMALIZED_SET.has(normalizeSimple(p)));
+  const nonTypicalPlayer = middlePlayers.find(
+    (p) => !TIER1_NORMALIZED_SET.has(normalizeSimple(p)) && !isLocalDbTier1(p)
+  );
 
   let nonGiantTeamUsed = null;
   for (const s of steps) {
