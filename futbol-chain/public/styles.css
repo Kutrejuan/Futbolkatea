@@ -71,11 +71,9 @@ h1, h2, h3, .node-badge, .section-tag {
 }
 
 .brand-logo {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   object-fit: contain;
-  border-radius: 10px;
-  mix-blend-mode: screen;
   filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.35));
 }
 
@@ -702,10 +700,9 @@ h1, h2, h3, .node-badge, .section-tag {
 .var-corner.br { bottom: 8px; right: 8px; border-width: 0 3px 3px 0; border-bottom-right-radius: 4px; }
 
 .var-logo-anim {
-  width: 112px;
-  height: 112px;
+  width: 118px;
+  height: 118px;
   object-fit: contain;
-  mix-blend-mode: screen;
   filter: drop-shadow(0 0 18px rgba(52, 211, 153, 0.5));
   animation: varLogoPulse 2.2s ease-in-out infinite;
   z-index: 1;
