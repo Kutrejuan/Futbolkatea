@@ -523,11 +523,14 @@ function extractStintsFromWikitext(wikitext) {
   const stints = [];
   if (!wikitext) return stints;
 
-  // 1. Kendu iruzkinak eta <ref>...</ref> etiketak lehenik
+  // 1. Kendu iruzkinak eta <ref> etiketak:
+  //    KRITIKOA!: Lehenengo itxiera automatikoko <ref name="..."/> etiketak kendu BEHAR dira,
+  //    bestela <ref[^>]*>[\s\S]*?</ref> adierazpenak birth_date-ko <ref name="PremProfile"/>-tik
+  //    hurrengo </ref>-era arteko INFOBOX OSOA ezabatzen zuen!
   const preCleaned = wikitext
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
-    .replace(/<ref[^/>]*\/>/gi, '');
+    .replace(/<ref[^>]*\/\s*>/gi, '')
+    .replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/gi, '');
 
   // 2. Ordezkatu [[Esteka|Testua]] -> Testua, barruko "|" ikurrak ez apurtzeko!
   //    KONTUZ!: Txantiloi txikiak kentzean (/\{\{[^{}\n]*\}\}/g), INOIZ EZ gurutzatu lerro-jauzirik (\n),
