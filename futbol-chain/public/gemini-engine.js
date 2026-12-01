@@ -60,8 +60,9 @@ const TEAM_ALIASES = [
   [/\b(wolverhampton wanderers|wolves)\b/i, 'Wolverhampton Wanderers'],
   [/\b(blackburn rovers)\b/i, 'Blackburn Rovers'],
   [/\b(southampton fc|southampton)\b/i, 'Southampton FC'],
-  [/\b(ac milan|milan)\b/i, 'AC Milan'],
-  [/\b(inter milan|internazionale|inter de mil[aá]n)\b/i, 'Inter Milan'],
+  [/\b(inter miami cf|inter miami)\b/i, 'Inter Miami'],
+  [/\b(inter milan|fc internazionale|internazionale|inter de mil[aá]n)\b|^inter$/i, 'Inter Milan'],
+  [/\b(ac milan|a\.c\. milan)\b|^milan$/i, 'AC Milan'],
   [/\b(juventus fc|juventus)\b/i, 'Juventus'],
   [/\b(as roma|roma)\b/i, 'AS Roma'],
   [/\b(ssc napoli|napoli)\b/i, 'SSC Napoli'],
@@ -95,7 +96,6 @@ const TEAM_ALIASES = [
   [/\b(galatasaray)\b/i, 'Galatasaray'],
   [/\b(fenerbah[çc]e)\b/i, 'Fenerbahçe'],
   [/\b(be[şs]ikta[şs])\b/i, 'Beşiktaş'],
-  [/\b(inter miami cf|inter miami)\b/i, 'Inter Miami'],
   [/\b(la galaxy|los angeles galaxy)\b/i, 'LA Galaxy'],
   [/\b(new york city fc|nycfc)\b/i, 'New York City FC'],
   [/\b(al-nassr|al nassr)\b/i, 'Al-Nassr'],
@@ -876,7 +876,8 @@ async function fetchLivePlayerContext(playerName) {
     ? [...VERIFIED_PLAYERS_DB[wikiTitleMatchKey]]
     : [...(enData?.stints || []), ...(esData?.stints || [])];
 
-  // Gorde izenkide GUZTIAK alternateProfiles-en (rawTitle desberdina badute, nahiz eta cleanTitle berbera izan, adib. bi "Vitinha"-k!)
+  // Gorde izenkide desberdinak alternateProfiles-en (adib. bi "Vitinha"-k edo Nico/Iñaki Williams).
+  // Baina jokalaria bera dagoeneko VERIFIED_PLAYERS_DB-n badago (izen berdinarekin), ez gehitu bertsio bikoizturik Wikipediatik!
   const alternateProfiles = [];
   for (const dbKey of dbMatches) {
     alternateProfiles.push({
@@ -885,8 +886,15 @@ async function fetchLivePlayerContext(playerName) {
       stints: [...VERIFIED_PLAYERS_DB[dbKey]]
     });
   }
+  const hasExactDbName = (title) =>
+    alternateProfiles.some((p) => p.rawId.startsWith('db:') && stripAccents(p.canonicalName) === stripAccents(title));
+
   for (const cand of enData?.allCandidates || []) {
-    if (cand.stints?.length && !alternateProfiles.some((p) => p.rawId === `en:${cand.rawTitle}`)) {
+    if (
+      cand.stints?.length &&
+      !hasExactDbName(cand.title) &&
+      !alternateProfiles.some((p) => p.rawId === `en:${cand.rawTitle}`)
+    ) {
       alternateProfiles.push({
         rawId: `en:${cand.rawTitle}`,
         canonicalName: cand.title,
@@ -895,7 +903,11 @@ async function fetchLivePlayerContext(playerName) {
     }
   }
   for (const cand of esData?.allCandidates || []) {
-    if (cand.stints?.length && !alternateProfiles.some((p) => p.rawId === `es:${cand.rawTitle}`)) {
+    if (
+      cand.stints?.length &&
+      !hasExactDbName(cand.title) &&
+      !alternateProfiles.some((p) => p.rawId === `es:${cand.rawTitle}`)
+    ) {
       alternateProfiles.push({
         rawId: `es:${cand.rawTitle}`,
         canonicalName: cand.title,
