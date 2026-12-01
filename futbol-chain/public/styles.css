@@ -876,6 +876,10 @@ h1, h2, h3, .node-badge, .section-tag {
   filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.7));
 }
 
+.verdict-trophy-img.broken-chain-aura {
+  filter: drop-shadow(0 4px 14px rgba(239, 68, 68, 0.55));
+}
+
 .verdict-info {
   flex: 1;
   min-width: 200px;

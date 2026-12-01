@@ -759,12 +759,12 @@ function renderVerificationResult(result) {
   verdictBanner.className = `verdict-banner ${allValid ? 'valid' : 'invalid'} ${
     rating.stars === 5 ? 'five-stars' : ''
   }`;
-  if (allValid) {
-    verdictIcon.innerHTML = `<img src="./Trofeo.png?v=37" alt="FutbolKatea AA Txapelduna" class="verdict-trophy-img ${
-      rating.stars === 5 ? 'trophy-gold-aura' : ''
-    }" />`;
+  if (allValid && rating.stars === 5) {
+    verdictIcon.innerHTML = `<img src="./Corona.png?v=38" alt="Maisulana 5 Izar" class="verdict-trophy-img trophy-gold-aura" />`;
+  } else if (allValid) {
+    verdictIcon.innerHTML = `<img src="./Trofeo.png?v=37" alt="FutbolKatea AA Txapelduna" class="verdict-trophy-img" />`;
   } else {
-    verdictIcon.textContent = '🟨';
+    verdictIcon.innerHTML = `<img src="./Cadena.png?v=38" alt="Kate Hautsia" class="verdict-trophy-img broken-chain-aura" />`;
   }
   verdictTitle.textContent = rating.reason;
   verdictSubtitle.textContent = '';
