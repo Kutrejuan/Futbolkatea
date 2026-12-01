@@ -1,4 +1,4 @@
-import { callGeminiVerification } from './gemini-engine.js?v=39';
+import { callGeminiVerification } from './gemini-engine.js?v=40';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,

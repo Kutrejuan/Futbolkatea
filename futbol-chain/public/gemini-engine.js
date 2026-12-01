@@ -375,7 +375,11 @@ const VERIFIED_PLAYERS_DB = {
   'Roy Keane': [['Nottingham Forest', 1990, 1993], ['Manchester United', 1993, 2005], ['Celtic FC', 2005, 2006]],
   'Michael Owen': [['Liverpool FC', 1996, 2004], ['Real Madrid', 2004, 2005], ['Newcastle United', 2005, 2009], ['Manchester United', 2009, 2012], ['Ingalaterrako Selekzioa', 1998, 2008]],
   'Sol Campbell': [['Tottenham Hotspur', 1992, 2001], ['Arsenal FC', 2001, 2006], ['Newcastle United', 2010, 2011], ['Ingalaterrako Selekzioa', 1996, 2007]],
-  'Claude Makélélé': [['Celta de Vigo', 1998, 2000], ['Real Madrid', 2000, 2003], ['Chelsea FC', 2003, 2008], ['Paris Saint-Germain', 2008, 2011], ['Frantziako Selekzioa', 1995, 2008]]
+  'Claude Makélélé': [['Celta de Vigo', 1998, 2000], ['Real Madrid', 2000, 2003], ['Chelsea FC', 2003, 2008], ['Paris Saint-Germain', 2008, 2011], ['Frantziako Selekzioa', 1995, 2008]],
+  'Oliver Kahn': [['Karlsruher SC', 1987, 1994], ['Bayern Munich', 1994, 2008], ['Alemaniako Selekzioa', 1995, 2006]],
+  'Karl-Heinz Rummenigge': [['Bayern Munich', 1974, 1984], ['Inter Milan', 1984, 1987], ['Servette FC', 1987, 1989], ['Alemaniako Selekzioa', 1976, 1986]],
+  'Sepp Maier': [['Bayern Munich', 1962, 1979], ['Alemaniako Selekzioa', 1966, 1979]],
+  'Gerd Müller': [['Bayern Munich', 1964, 1979], ['Alemaniako Selekzioa', 1966, 1974]]
 };
 
 const wikiCache = new Map();
@@ -1209,27 +1213,41 @@ async function callGroqVerification(prompt, chain, precalculatedBfsPath, apiKey)
   const models = await discoverGroqModels(apiKey);
   let lastError = null;
 
-  for (const model of models.slice(0, 4)) {
+  // Kate luzeetan (7+ katebegi) Groq-en "json_object" balidatzaile zorrotzak huts egin dezake;
+  // horregatik max_tokens: 3072 jartzen dugu eta huts egitean response_format gabe saiatzen gara berriro.
+  const attempts = [];
+  for (const model of models.slice(0, 3)) {
+    attempts.push({ model, strictJson: true });
+    attempts.push({ model, strictJson: false });
+  }
+
+  for (const attempt of attempts) {
     try {
+      const reqBody = {
+        model: attempt.model,
+        temperature: 0.0,
+        max_tokens: 3072,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Futbolaren HISTORIA OSOAN (1950etik 2026/27ra) aditua den VAR epaile zorrotza zara. Erantzun BETI baliozko JSON objektu bakar batekin (markdownik gabe) eta azalpen laburrak EUSKARAZ.'
+          },
+          { role: 'user', content: prompt }
+        ]
+      };
+
+      if (attempt.strictJson) {
+        reqBody.response_format = { type: 'json_object' };
+      }
+
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey.trim()}`
         },
-        body: JSON.stringify({
-          model,
-          temperature: 0.0,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Futbolaren HISTORIA OSOAN (1950etik 2026/27ra) aditua den VAR epaile zorrotza zara. Erantzun BETI baliozko JSON formatuan eta azalpenak EUSKARAZ.'
-            },
-            { role: 'user', content: prompt }
-          ]
-        })
+        body: JSON.stringify(reqBody)
       });
 
       if (!response.ok) {
@@ -1246,7 +1264,7 @@ async function callGroqVerification(prompt, chain, precalculatedBfsPath, apiKey)
       return {
         ...parsed,
         meta: {
-          model: `${model} (Groq)`,
+          model: `${attempt.model} (Groq)`,
           liveWikipediaInjected: true,
           sources: []
         }
@@ -1254,6 +1272,21 @@ async function callGroqVerification(prompt, chain, precalculatedBfsPath, apiKey)
     } catch (err) {
       lastError = err;
     }
+  }
+
+  // Azken segurtasun-sarea: AA-k JSON formatuarekin huts egin arren (kate oso luzeetan adib.),
+  // gure motor matematikoak Wikipediako eta DBko datuekin emaitza osoa itzultzen du akatsik gabe!
+  const hasAnyMathData = chain.some((p) => parsedStintsCache.get(p.trim().toLowerCase())?.stints?.length > 0);
+  if (hasAnyMathData) {
+    const mathOnlyResult = enforceMathematicalTruth({}, chain, precalculatedBfsPath);
+    return {
+      ...mathOnlyResult,
+      meta: {
+        model: 'VAR Matematikoa (Wikipedia + BFS)',
+        liveWikipediaInjected: true,
+        sources: []
+      }
+    };
   }
 
   throw lastError || new Error('Ezin izan da Groq API-arekin konektatu.');
