@@ -759,7 +759,13 @@ function renderVerificationResult(result) {
   verdictBanner.className = `verdict-banner ${allValid ? 'valid' : 'invalid'} ${
     rating.stars === 5 ? 'five-stars' : ''
   }`;
-  verdictIcon.textContent = rating.stars === 5 ? '👑' : allValid ? '🏆' : '🟨';
+  if (allValid) {
+    verdictIcon.innerHTML = `<img src="./Trofeo.png?v=37" alt="FutbolKatea AA Txapelduna" class="verdict-trophy-img ${
+      rating.stars === 5 ? 'trophy-gold-aura' : ''
+    }" />`;
+  } else {
+    verdictIcon.textContent = '🟨';
+  }
   verdictTitle.textContent = rating.reason;
   verdictSubtitle.textContent = '';
   verdictSubtitle.classList.add('hidden');
