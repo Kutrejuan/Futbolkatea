@@ -1918,104 +1918,145 @@ function isSeniorNationalTeam(teamName) {
   return true;
 }
 
-const TOP_FLIGHT_CLUBS_LIST = [
-  // LaLiga (1. Maila aktualak eta historikoak)
-  'Real Madrid', 'FC Barcelona', 'Atlético de Madrid', 'Athletic Club', 'Real Sociedad',
-  'Sevilla FC', 'Valencia CF', 'Villarreal CF', 'Real Betis', 'Celta de Vigo',
-  'CA Osasuna', 'Deportivo Alavés', 'Girona FC', 'Getafe CF', 'RCD Mallorca',
-  'Rayo Vallecano', 'UD Las Palmas', 'RCD Espanyol', 'Real Valladolid', 'CD Leganés',
-  'Deportivo de La Coruña', 'Real Zaragoza', 'Málaga CF', 'SD Eibar', 'Sporting de Gijón',
-  'Racing de Santander', 'Levante UD', 'Elche CF', 'Granada CF', 'Cádiz CF',
-  'UD Almería', 'Oviedo', 'Real Oviedo', 'Tenerife', 'Albacete', 'Huesca',
-  'Recreativo', 'Numancia', 'Córdoba', 'Gimnàstic', 'Hércules', 'Murcia',
-  'Salamanca', 'Compostela', 'Logroñés', 'Mérida', 'Extremadura', 'Xerez',
-  // Premier League (1. Maila aktualak eta historikoak)
-  'Manchester United', 'Manchester City', 'Liverpool FC', 'Arsenal FC', 'Chelsea FC',
-  'Tottenham Hotspur', 'Newcastle United', 'Aston Villa', 'Everton FC', 'West Ham United',
-  'Wolverhampton Wanderers', 'Brighton & Hove Albion', 'Leicester City', 'Crystal Palace',
-  'Fulham FC', 'Brentford FC', 'Nottingham Forest', 'Leeds United', 'Blackburn Rovers',
-  'Southampton FC', 'AFC Bournemouth', 'Sunderland', 'Middlesbrough', 'Watford',
-  'Stoke City', 'West Bromwich Albion', 'Bolton Wanderers', 'Norwich City', 'Swansea City',
-  'Derby County', 'Hull City', 'Burnley', 'Wigan Athletic', 'Portsmouth', 'Reading',
-  'Sheffield United', 'Charlton Athletic', 'Ipswich Town', 'Cardiff City', 'Coventry City',
-  'Sheffield Wednesday', 'Birmingham City', 'Queens Park Rangers', 'Luton Town',
-  'Huddersfield Town', 'Blackpool', 'Wimbledon', 'Oldham Athletic',
-  // Serie A
-  'Juventus', 'AC Milan', 'Inter Milan', 'AS Roma', 'SSC Napoli', 'SS Lazio',
-  'ACF Fiorentina', 'Atalanta', 'Parma', 'Sampdoria', 'Udinese', 'Genoa', 'Torino',
-  'Bologna', 'Cagliari', 'Hellas Verona', 'Verona', 'Palermo', 'Empoli', 'Sassuolo',
-  'Chievo', 'Lecce', 'Brescia', 'Perugia', 'Como', 'Pescara', 'Monza', 'Salernitana',
-  'Spezia', 'Venezia', 'Frosinone', 'Cremonese', 'Bari', 'Siena', 'Catania', 'Livorno',
-  'Reggina', 'Messina', 'Vicenza', 'Piacenza', 'Cesena', 'Benevento', 'Crotone', 'SPAL', 'Ascoli',
-  // Bundesliga
-  'Bayern Munich', 'Borussia Dortmund', 'Bayer Leverkusen', 'RB Leipzig', 'Schalke 04',
-  'Werder Bremen', 'VfB Stuttgart', 'Borussia Mönchengladbach', 'Eintracht Frankfurt',
-  'VfL Wolfsburg', 'Hamburger SV', '1. FC Kaiserslautern', 'Hertha BSC', '1. FC Köln',
-  'Hannover 96', 'Mainz 05', '1. FC Nürnberg', 'TSG Hoffenheim', 'SC Freiburg',
-  'FC Augsburg', 'VfL Bochum', 'Union Berlin', 'FC St. Pauli', '1. FC Heidenheim',
-  'Arminia Bielefeld', 'Fortuna Düsseldorf', 'SV Darmstadt 98', 'SC Paderborn 07',
-  'Hansa Rostock', '1860 Munich', 'Karlsruher SC', 'MSV Duisburg', 'Energie Cottbus',
-  // Ligue 1
-  'Paris Saint-Germain', 'Olympique de Marseille', 'Olympique Lyonnais', 'AS Monaco',
-  'Lille OSC', 'Girondins de Bordeaux', 'Stade Rennais', 'OGC Nice', 'Saint-Étienne',
-  'Lens', 'Nantes', 'Toulouse', 'Metz', 'Strasbourg', 'Auxerre', 'Montpellier',
-  'Sochaux', 'Lorient', 'Brest', 'Stade Brestois', 'Reims', 'Stade de Reims', 'Angers',
-  'Le Havre', 'Troyes', 'Bastia', 'Nancy', 'Caen', 'Guingamp', 'Dijon', 'Amiens',
-  'Clermont', 'Ajaccio', 'Nîmes', 'Valenciennes', 'Sedan',
-  // Eredivisie & Liga Portuguesa & Eskozia & Belgika
-  'Ajax', 'PSV Eindhoven', 'Feyenoord', 'AZ', 'Twente', 'Vitesse', 'Heerenveen',
-  'Utrecht', 'Groningen', 'NEC', 'Willem II', 'Sparta Rotterdam', 'Roda JC', 'NAC Breda',
-  'SL Benfica', 'FC Porto', 'Sporting CP', 'SC Braga', 'Boavista', 'Vitória de Guimarães',
-  'Rio Ave', 'Marítimo', 'Paços de Ferreira', 'Belenenses', 'Gil Vicente', 'Famalicão',
-  'Estoril', 'Moreirense', 'Arouca', 'Santa Clara', 'Nacional',
-  'Celtic FC', 'Rangers FC', 'Aberdeen', 'Heart of Midlothian', 'Hibernian', 'Dundee United',
-  'Anderlecht', 'Club Brugge', 'Standard Liège', 'Genk', 'Gent', 'Royal Antwerp', 'Antwerp',
-  'Union SG', 'Union Saint-Gilloise', 'Charleroi', 'Mechelen',
-  // Turkia, Grezia, Errusia, Ukraina, Austria, Suitza, Eskandinavia, Europa Ekialdea
-  'Galatasaray', 'Fenerbahçe', 'Beşiktaş', 'Trabzonspor', 'İstanbul Başakşehir', 'Başakşehir',
-  'Bursaspor', 'Kasımpaşa', 'Antalyaspor', 'Sivasspor', 'Konyaspor', 'Alanyaspor', 'Adana Demirspor',
-  'Olympiacos', 'Panathinaikos', 'AEK Athens', 'PAOK', 'Aris',
-  'Spartak Moscow', 'CSKA Moscow', 'Zenit Saint Petersburg', 'Lokomotiv Moscow',
-  'Dynamo Moscow', 'Rubin Kazan', 'Krasnodar', 'Anzhi Makhachkala',
-  'Dynamo Kyiv', 'Shakhtar Donetsk', 'Dnipro',
-  'Red Bull Salzburg', 'Rapid Wien', 'Austria Wien', 'Sturm Graz', 'LASK',
-  'Basel', 'Young Boys', 'Zürich', 'Grasshopper', 'Servette', 'Sion',
-  'Copenhagen', 'Brøndby', 'Midtjylland', 'Nordsjælland',
-  'Rosenborg', 'Molde', 'Bodø/Glimt', 'Malmö FF', 'AIK', 'IFK Göteborg', 'Djurgården',
-  'Lech Poznań', 'Legia Warsaw', 'Sparta Prague', 'Slavia Prague', 'Viktoria Plzeň',
-  'Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Red Star Belgrade', 'Partizan',
-  'Ferencváros', 'FCSB', 'Steaua București', 'Anorthosis', 'APOEL',
-  // Hego Amerika (Argentina, Brasil, Uruguai, Txile, Kolonbia, Paraguai, Peru, Ekuador)
-  'River Plate', 'Boca Juniors', 'Independiente', 'Racing Club', 'San Lorenzo',
-  'Rosario Central', "Newell's Old Boys", 'Estudiantes', 'Argentinos Juniors',
-  'Vélez Sarsfield', 'Lanús', 'Banfield', 'Huracán', 'Talleres', 'Defensa y Justicia',
-  'Colón', 'Gimnasia y Esgrima La Plata', 'Belgrano', 'Tigre',
-  'Flamengo', 'Palmeiras', 'São Paulo FC', 'Corinthians', 'Santos FC', 'Cruzeiro',
-  'Grêmio', 'Internacional', 'Vasco da Gama', 'Fluminense', 'Atlético Mineiro',
-  'Botafogo', 'Athletico Paranaense', 'Bahia', 'Fortaleza', 'Red Bull Bragantino',
-  'Coritiba', 'Goiás', 'Sport Recife', 'Vitória', 'Avaí',
-  'Peñarol', 'Defensor Sporting', 'Danubio',
-  'Colo-Colo', 'Universidad de Chile', 'Universidad Católica',
-  'Atlético Nacional', 'Millonarios', 'América de Cali', 'Junior',
-  'Olimpia', 'Cerro Porteño', 'Alianza Lima', 'Universitario', 'LDU Quito', 'Independiente del Valle',
-  // MLS, Liga MX, Saudi Pro League, Qatar, J-League
-  'Inter Miami', 'LA Galaxy', 'New York City FC', 'Los Angeles FC', 'Chicago Fire',
-  'New York Red Bulls', 'Toronto FC', 'Atlanta United', 'Seattle Sounders', 'Orlando City',
-  'D.C. United', 'Sporting Kansas City', 'Columbus Crew', 'FC Cincinnati', 'Philadelphia Union',
-  'Houston Dynamo', 'FC Dallas', 'CF Montréal', 'Montreal Impact', 'Vancouver Whitecaps',
-  'Portland Timbers', 'San Jose Earthquakes', 'New England Revolution', 'New York Cosmos',
-  'América', 'Club América', 'Monterrey', 'Tigres UANL', 'Cruz Azul', 'Guadalajara', 'UNAM',
-  'Pachuca', 'Toluca', 'León', 'Santos Laguna', 'Atlas', 'Tijuana',
-  'Al-Nassr', 'Al-Hilal', 'Al-Ittihad', 'Al-Ahli', 'Al-Shabab', 'Al-Ettifaq', 'Al-Qadsiah',
-  'Al-Taawoun', 'Al-Fateh', 'Al-Fayha', 'Al Sadd', 'Al-Duhail', 'Al-Rayyan', 'Al-Gharafa',
-  'Vissel Kobe', 'Urawa Red Diamonds', 'Gamba Osaka', 'Kashima Antlers', 'Yokohama F. Marinos',
-  'Kawasaki Frontale', 'FC Tokyo', 'Cerezo Osaka', 'Nagoya Grampus', 'Sanfrecce Hiroshima'
-];
+// 1. Mailako Klubak ligaren herrialde-banderarekin (ISO kodea -> flagcdn.com)
+const TOP_FLIGHT_LEAGUES = {
+  es: [
+    'Real Madrid', 'FC Barcelona', 'Atlético de Madrid', 'Athletic Club', 'Real Sociedad',
+    'Sevilla FC', 'Valencia CF', 'Villarreal CF', 'Real Betis', 'Celta de Vigo',
+    'CA Osasuna', 'Deportivo Alavés', 'Girona FC', 'Getafe CF', 'RCD Mallorca',
+    'Rayo Vallecano', 'UD Las Palmas', 'RCD Espanyol', 'Real Valladolid', 'CD Leganés',
+    'Deportivo de La Coruña', 'Real Zaragoza', 'Málaga CF', 'SD Eibar', 'Sporting de Gijón',
+    'Racing de Santander', 'Levante UD', 'Elche CF', 'Granada CF', 'Cádiz CF',
+    'UD Almería', 'Oviedo', 'Real Oviedo', 'Tenerife', 'Albacete', 'Huesca',
+    'Recreativo', 'Numancia', 'Córdoba', 'Gimnàstic', 'Hércules', 'Murcia',
+    'Salamanca', 'Compostela', 'Logroñés', 'Mérida', 'Extremadura', 'Xerez'
+  ],
+  'gb-eng': [
+    'Manchester United', 'Manchester City', 'Liverpool FC', 'Arsenal FC', 'Chelsea FC',
+    'Tottenham Hotspur', 'Newcastle United', 'Aston Villa', 'Everton FC', 'West Ham United',
+    'Wolverhampton Wanderers', 'Brighton & Hove Albion', 'Leicester City', 'Crystal Palace',
+    'Fulham FC', 'Brentford FC', 'Nottingham Forest', 'Leeds United', 'Blackburn Rovers',
+    'Southampton FC', 'AFC Bournemouth', 'Sunderland', 'Middlesbrough', 'Watford',
+    'Stoke City', 'West Bromwich Albion', 'Bolton Wanderers', 'Norwich City', 'Swansea City',
+    'Derby County', 'Hull City', 'Burnley', 'Wigan Athletic', 'Portsmouth', 'Reading',
+    'Sheffield United', 'Charlton Athletic', 'Ipswich Town', 'Cardiff City', 'Coventry City',
+    'Sheffield Wednesday', 'Birmingham City', 'Queens Park Rangers', 'Luton Town',
+    'Huddersfield Town', 'Blackpool', 'Wimbledon', 'Oldham Athletic'
+  ],
+  it: [
+    'Juventus', 'AC Milan', 'Inter Milan', 'AS Roma', 'SSC Napoli', 'SS Lazio',
+    'ACF Fiorentina', 'Atalanta', 'Parma', 'Sampdoria', 'Udinese', 'Genoa', 'Torino',
+    'Bologna', 'Cagliari', 'Hellas Verona', 'Verona', 'Palermo', 'Empoli', 'Sassuolo',
+    'Chievo', 'Lecce', 'Brescia', 'Perugia', 'Como', 'Pescara', 'Monza', 'Salernitana',
+    'Spezia', 'Venezia', 'Frosinone', 'Cremonese', 'Bari', 'Siena', 'Catania', 'Livorno',
+    'Reggina', 'Messina', 'Vicenza', 'Piacenza', 'Cesena', 'Benevento', 'Crotone', 'SPAL', 'Ascoli'
+  ],
+  de: [
+    'Bayern Munich', 'Borussia Dortmund', 'Bayer Leverkusen', 'RB Leipzig', 'Schalke 04',
+    'Werder Bremen', 'VfB Stuttgart', 'Borussia Mönchengladbach', 'Eintracht Frankfurt',
+    'VfL Wolfsburg', 'Hamburger SV', '1. FC Kaiserslautern', 'Hertha BSC', '1. FC Köln',
+    'Hannover 96', 'Mainz 05', '1. FC Nürnberg', 'TSG Hoffenheim', 'SC Freiburg',
+    'FC Augsburg', 'VfL Bochum', 'Union Berlin', 'FC St. Pauli', '1. FC Heidenheim',
+    'Arminia Bielefeld', 'Fortuna Düsseldorf', 'SV Darmstadt 98', 'SC Paderborn 07',
+    'Hansa Rostock', '1860 Munich', 'Karlsruher SC', 'MSV Duisburg', 'Energie Cottbus'
+  ],
+  fr: [
+    'Paris Saint-Germain', 'Olympique de Marseille', 'Olympique Lyonnais', 'AS Monaco',
+    'Lille OSC', 'Girondins de Bordeaux', 'Stade Rennais', 'OGC Nice', 'Saint-Étienne',
+    'Lens', 'Nantes', 'Toulouse', 'Metz', 'Strasbourg', 'Auxerre', 'Montpellier',
+    'Sochaux', 'Lorient', 'Brest', 'Stade Brestois', 'Reims', 'Stade de Reims', 'Angers',
+    'Le Havre', 'Troyes', 'Bastia', 'Nancy', 'Caen', 'Guingamp', 'Dijon', 'Amiens',
+    'Clermont', 'Ajaccio', 'Nîmes', 'Valenciennes', 'Sedan'
+  ],
+  nl: [
+    'Ajax', 'PSV Eindhoven', 'Feyenoord', 'AZ', 'Twente', 'Vitesse', 'Heerenveen',
+    'Utrecht', 'Groningen', 'NEC', 'Willem II', 'Sparta Rotterdam', 'Roda JC', 'NAC Breda'
+  ],
+  pt: [
+    'SL Benfica', 'FC Porto', 'Sporting CP', 'SC Braga', 'Boavista', 'Vitória de Guimarães',
+    'Rio Ave', 'Marítimo', 'Paços de Ferreira', 'Belenenses', 'Gil Vicente', 'Famalicão',
+    'Estoril', 'Moreirense', 'Arouca', 'Santa Clara'
+  ],
+  'gb-sct': ['Celtic FC', 'Rangers FC', 'Aberdeen', 'Heart of Midlothian', 'Hibernian', 'Dundee United'],
+  be: [
+    'Anderlecht', 'Club Brugge', 'Standard Liège', 'Genk', 'Gent', 'Royal Antwerp', 'Antwerp',
+    'Union SG', 'Union Saint-Gilloise', 'Charleroi', 'Mechelen'
+  ],
+  tr: [
+    'Galatasaray', 'Fenerbahçe', 'Beşiktaş', 'Trabzonspor', 'İstanbul Başakşehir', 'Başakşehir',
+    'Bursaspor', 'Kasımpaşa', 'Antalyaspor', 'Sivasspor', 'Konyaspor', 'Alanyaspor', 'Adana Demirspor'
+  ],
+  gr: ['Olympiacos', 'Panathinaikos', 'AEK Athens', 'PAOK', 'Aris'],
+  ru: [
+    'Spartak Moscow', 'CSKA Moscow', 'Zenit Saint Petersburg', 'Lokomotiv Moscow',
+    'Dynamo Moscow', 'Rubin Kazan', 'Krasnodar', 'Anzhi Makhachkala'
+  ],
+  ua: ['Dynamo Kyiv', 'Shakhtar Donetsk', 'Dnipro'],
+  at: ['Red Bull Salzburg', 'Rapid Wien', 'Austria Wien', 'Sturm Graz', 'LASK'],
+  ch: ['Basel', 'Young Boys', 'Zürich', 'Grasshopper', 'Servette', 'Sion'],
+  dk: ['Copenhagen', 'Brøndby', 'Midtjylland', 'Nordsjælland'],
+  no: ['Rosenborg', 'Molde', 'Bodø/Glimt'],
+  se: ['Malmö FF', 'AIK', 'IFK Göteborg', 'Djurgården'],
+  pl: ['Lech Poznań', 'Legia Warsaw'],
+  cz: ['Sparta Prague', 'Slavia Prague', 'Viktoria Plzeň'],
+  hr: ['Dinamo Zagreb', 'Hajduk Split', 'Rijeka'],
+  rs: ['Red Star Belgrade', 'Partizan'],
+  hu: ['Ferencváros'],
+  ro: ['FCSB', 'Steaua București'],
+  cy: ['Anorthosis', 'APOEL'],
+  ar: [
+    'River Plate', 'Boca Juniors', 'Independiente', 'Racing Club', 'San Lorenzo',
+    'Rosario Central', "Newell's Old Boys", 'Estudiantes', 'Argentinos Juniors',
+    'Vélez Sarsfield', 'Lanús', 'Banfield', 'Huracán', 'Talleres', 'Defensa y Justicia',
+    'Colón', 'Gimnasia y Esgrima La Plata', 'Belgrano', 'Tigre'
+  ],
+  br: [
+    'Flamengo', 'Palmeiras', 'São Paulo FC', 'Corinthians', 'Santos FC', 'Cruzeiro',
+    'Grêmio', 'Internacional', 'Vasco da Gama', 'Fluminense', 'Atlético Mineiro',
+    'Botafogo', 'Athletico Paranaense', 'Bahia', 'Fortaleza', 'Red Bull Bragantino',
+    'Coritiba', 'Goiás', 'Sport Recife', 'Vitória', 'Avaí'
+  ],
+  uy: ['Peñarol', 'Nacional', 'Defensor Sporting', 'Danubio'],
+  cl: ['Colo-Colo', 'Universidad de Chile', 'Universidad Católica'],
+  co: ['Atlético Nacional', 'Millonarios', 'América de Cali', 'Junior'],
+  py: ['Olimpia', 'Cerro Porteño'],
+  pe: ['Alianza Lima', 'Universitario'],
+  ec: ['LDU Quito', 'Independiente del Valle'],
+  us: [
+    'Inter Miami', 'LA Galaxy', 'New York City FC', 'Los Angeles FC', 'Chicago Fire',
+    'New York Red Bulls', 'Toronto FC', 'Atlanta United', 'Seattle Sounders', 'Orlando City',
+    'D.C. United', 'Sporting Kansas City', 'Columbus Crew', 'FC Cincinnati', 'Philadelphia Union',
+    'Houston Dynamo', 'FC Dallas', 'CF Montréal', 'Montreal Impact', 'Vancouver Whitecaps',
+    'Portland Timbers', 'San Jose Earthquakes', 'New England Revolution', 'New York Cosmos'
+  ],
+  mx: [
+    'América', 'Club América', 'Monterrey', 'Tigres UANL', 'Cruz Azul', 'Guadalajara', 'UNAM',
+    'Pachuca', 'Toluca', 'León', 'Santos Laguna', 'Atlas', 'Tijuana'
+  ],
+  sa: [
+    'Al-Nassr', 'Al-Hilal', 'Al-Ittihad', 'Al-Ahli', 'Al-Shabab', 'Al-Ettifaq', 'Al-Qadsiah',
+    'Al-Taawoun', 'Al-Fateh', 'Al-Fayha'
+  ],
+  qa: ['Al Sadd', 'Al-Duhail', 'Al-Rayyan', 'Al-Gharafa'],
+  jp: [
+    'Vissel Kobe', 'Urawa Red Diamonds', 'Gamba Osaka', 'Kashima Antlers', 'Yokohama F. Marinos',
+    'Kawasaki Frontale', 'FC Tokyo', 'Cerezo Osaka', 'Nagoya Grampus', 'Sanfrecce Hiroshima'
+  ]
+};
 
-const TOP_FLIGHT_CLUBS_SET = new Set(TOP_FLIGHT_CLUBS_LIST.map(normalizeSimple));
+const CLUB_LEAGUE_FLAG_MAP = new Map();
+for (const [countryCode, clubList] of Object.entries(TOP_FLIGHT_LEAGUES)) {
+  for (const club of clubList) {
+    CLUB_LEAGUE_FLAG_MAP.set(normalizeSimple(club), countryCode);
+  }
+}
+
+function getClubLeagueFlagCode(teamName) {
+  return CLUB_LEAGUE_FLAG_MAP.get(normalizeSimple(teamName)) || null;
+}
 
 function isTopFlightClub(teamName) {
-  return TOP_FLIGHT_CLUBS_SET.has(normalizeSimple(teamName));
+  return CLUB_LEAGUE_FLAG_MAP.has(normalizeSimple(teamName));
 }
 
 function formatCareerYears(start, end) {
@@ -2091,14 +2132,19 @@ function openPlayerCareerModal(playerName, playerId = null) {
 
   if (clubsToShow.length > 0) {
     clubsListEl.innerHTML = clubsToShow
-      .map(
-        ([team, s, e]) => `
+      .map(([team, s, e]) => {
+        const leagueCode = getClubLeagueFlagCode(team);
+        const flagHtml = leagueCode ? `<span class="career-row-flag">${renderFlagByCode(leagueCode, team, false)}</span>` : '';
+        return `
           <div class="career-row">
-            <span class="career-row-team">${escapeHtml(team)}</span>
+            <span class="career-row-team">
+              ${flagHtml}
+              <span>${escapeHtml(team)}</span>
+            </span>
             <span class="career-row-years">${escapeHtml(formatCareerYears(s, e))}</span>
           </div>
-        `
-      )
+        `;
+      })
       .join('');
   } else {
     clubsListEl.innerHTML = '<p class="career-empty-note">Ez dago 1. mailako klubik erregistratuta.</p>';
