@@ -1667,9 +1667,26 @@ h1, h2, h3, .node-badge, .section-tag {
 }
 
 .career-row-flag {
-  font-size: 1.2rem;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.career-flag-img {
+  width: 24px;
+  height: 17px;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: block;
+}
+
+.career-flag-img.career-flag-lg {
+  width: 38px;
+  height: 26px;
+  border-radius: 5px;
 }
 
 .career-row-years {
