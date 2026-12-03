@@ -5,7 +5,7 @@ import {
   isLocalDbTier1,
   resolveSpokenPlayerName,
   getPlayerCareerProfile
-} from './gemini-engine.js?v=59';
+} from './gemini-engine.js?v=61';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -2093,7 +2093,20 @@ function openPlayerCareerModal(playerName, playerId = null) {
     .sort((a, b) => a[1] - b[1]);
 
   const topFlightStints = allClubStints.filter(([t]) => isTopFlightClub(t));
-  const clubsToShow = topFlightStints.length > 0 ? topFlightStints : allClubStints;
+  const rawClubsToShow = topFlightStints.length > 0 ? topFlightStints : allClubStints;
+  // Garbitu klub bikoiztuak/gainjarriak (EN+ES Wikipedia konbinatzean gerta daitezkeenak)
+  const clubsToShow = [];
+  for (const [team, s, e] of rawClubsToShow) {
+    const dup = clubsToShow.find(
+      (x) => x[0].toLowerCase() === team.toLowerCase() && s <= x[2] && e >= x[1]
+    );
+    if (dup) {
+      dup[1] = Math.min(dup[1], s);
+      dup[2] = Math.max(dup[2], e);
+    } else {
+      clubsToShow.push([team, s, e]);
+    }
+  }
 
   // Goiburuko bandera (Nazionalitatea):
   // 1) EAE edo Nafarroan jaioa bada -> IKURRIÑA (klikagarria -> Easter Egg!)

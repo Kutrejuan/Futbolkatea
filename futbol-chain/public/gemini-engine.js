@@ -150,7 +150,7 @@ function normalizeTeamName(raw) {
     .replace(/\(loan\)|\(cedido\)/gi, '')
     .trim();
   if (
-    /\b(U-?\d{2}|Sub-?\d{2}|Youth|Juvenil|Academy|Castilla|Mestalla|Bilbao Athletic|Real Sociedad B|Sanse|Barcelona Atl[eè]tic|Barcelona B|Real Madrid B|Real Madrid C|Sevilla Atl[eé]tico|Olympic)\b/i.test(
+    /\b(U-?\d{2}|Sub-?\d{2}|Youth|Juvenil|Academy|Castilla|Mestalla|Bilbao Athletic|Basconia|Real Sociedad B|Sanse|Barcelona Atl[eè]tic|Bar[çc]a Atl[eè]tic|Barcelona B|Real Madrid B|Real Madrid C|Sevilla Atl[eé]tico|Betis Deportivo|Promesas|Fortuna|Fabril|Vetusta|Jong Ajax|Jong PSV|Olympic)\b|\s(B|C|II|III)$/i.test(
       cleaned
     )
   ) {
@@ -501,7 +501,7 @@ export async function loadPlayersDatabase() {
 
   localDbPromise = (async () => {
     try {
-      const resp = await fetch('./players-db.json?v=59');
+      const resp = await fetch('./players-db.json?v=61');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const raw = await resp.json();
       const teams = Array.isArray(raw.teams) ? raw.teams : [];
@@ -607,7 +607,7 @@ export function getPlayerCareerProfile(playerName, playerId = null) {
         id: cached.id || null,
         name: cached.canonicalName || playerName,
         stints: cached.stints,
-        natCode: dbRef?.natCode || null
+        natCode: cached.natCode || dbRef?.natCode || null
       };
     }
   }
@@ -618,7 +618,7 @@ export function getPlayerCareerProfile(playerName, playerId = null) {
         id: cached.id || null,
         name: cached.canonicalName,
         stints: cached.stints,
-        natCode: dbRef?.natCode || null
+        natCode: cached.natCode || dbRef?.natCode || null
       };
     }
   }
@@ -1226,6 +1226,102 @@ function titleMatchesQuery(wikiTitle, queryName) {
   );
 }
 
+const LIVE_CAPV_NAVARRA_REGEX =
+  /\b(Basque Country|Biscay|Bizkaia|Vizcaya|Gipuzkoa|Guip[uú]zcoa|[ÁA]lava|Araba|Navarre|Navarra|Bilbao|San Sebasti[aá]n|Donostia|Pamplona|Iru[ñn]a|Vitoria-Gasteiz|Gasteiz|Barakaldo|Getxo|Ir[uú]n|Eibar|Durango|Azpeitia|Azkoitia|Portugalete|Santurtzi|Zarautz|Mondrag[oó]n|Arrasate|Tolosa|Cascante|Ondarroa|Errenteria|Bermeo|Beasain|Elizondo|Usurbil|Amorebieta|Basauri|Elgoibar|Estella|Lizarra|Huarte|Abadi[ñn]o|Bergara|Tafalla|Tudela|Zumarraga|Sestao|Hondarribia|Lekeitio|Sopelana|Sopela|Valtierra|Zizur Mayor|Goizueta|Lasarte-Oria|Gernika|Guernica|Galdakao|Leioa|Erandio|Mungia|Hernani|Pasaia|Zumaia|Mutriku|O[ñn]ati|Ordizia|Andoain|Burlada|Bara[ñn][aá]in|Peralta|Alsasua|Altsasu|Llodio|Laudio|Amurrio)\b/i;
+
+const LIVE_NATIONALITY_PATTERNS = [
+  [/\b(Spain|Spanish|Espa[ñn]a|espa[ñn]ol|espa[ñn]ola)\b/i, 'es'],
+  [/\b(England|English|ingl[eé]s)\b/i, 'gb-eng'],
+  [/\b(Scotland|Scottish|escoc[eé]s)\b/i, 'gb-sct'],
+  [/\b(Wales|Welsh|gal[eé]s)\b/i, 'gb-wls'],
+  [/\b(Northern Ireland|Northern Irish)\b/i, 'gb-nir'],
+  [/\b(Republic of Ireland|Ireland|Irish|irland[eé]s)\b/i, 'ie'],
+  [/\b(France|French|Francia|franc[eé]s)\b/i, 'fr'],
+  [/\b(Brazil|Brazilian|Brasil|brasile[ñn]o)\b/i, 'br'],
+  [/\b(Argentina|Argentine|Argentinian|argentino)\b/i, 'ar'],
+  [/\b(Portugal|Portuguese|portugu[eé]s)\b/i, 'pt'],
+  [/\b(Germany|German|Alemania|alem[aá]n)\b/i, 'de'],
+  [/\b(Italy|Italian|Italia|italiano)\b/i, 'it'],
+  [/\b(Netherlands|Dutch|Holland|neerland[eé]s|holand[eé]s)\b/i, 'nl'],
+  [/\b(Belgium|Belgian|B[eé]lgica|belga)\b/i, 'be'],
+  [/\b(Uruguay|Uruguayan|uruguayo)\b/i, 'uy'],
+  [/\b(Croatia|Croatian|Croacia|croata)\b/i, 'hr'],
+  [/\b(Serbia|Serbian|serbio)\b/i, 'rs'],
+  [/\b(Colombia|Colombian|colombiano)\b/i, 'co'],
+  [/\b(Chile|Chilean|chileno)\b/i, 'cl'],
+  [/\b(Mexico|Mexican|M[eé]xico|mexicano)\b/i, 'mx'],
+  [/\b(United States|American|USA|estadounidense)\b/i, 'us'],
+  [/\b(Poland|Polish|Polonia|polaco)\b/i, 'pl'],
+  [/\b(Norway|Norwegian|Noruega|noruego)\b/i, 'no'],
+  [/\b(Sweden|Swedish|Suecia|sueco)\b/i, 'se'],
+  [/\b(Denmark|Danish|Dinamarca|dan[eé]s)\b/i, 'dk'],
+  [/\b(Switzerland|Swiss|Suiza|suizo)\b/i, 'ch'],
+  [/\b(Austria|Austrian|austriaco)\b/i, 'at'],
+  [/\b(Turkey|T[üu]rkiye|Turkish|Turqu[ií]a|turco)\b/i, 'tr'],
+  [/\b(Morocco|Moroccan|Marruecos|marroqu[ií])\b/i, 'ma'],
+  [/\b(Senegal|Senegalese|senegal[eé]s)\b/i, 'sn'],
+  [/\b(Nigeria|Nigerian|nigeriano)\b/i, 'ng'],
+  [/\b(Ghana|Ghanaian|ghan[eé]s)\b/i, 'gh'],
+  [/\b(Ivory Coast|C[ôo]te d'Ivoire|Ivorian|marfile[ñn]o)\b/i, 'ci'],
+  [/\b(Cameroon|Cameroonian|Camer[uú]n|camerun[eé]s)\b/i, 'cm'],
+  [/\b(Algeria|Algerian|Argelia|argelino)\b/i, 'dz'],
+  [/\b(Egypt|Egyptian|Egipto|egipcio)\b/i, 'eg'],
+  [/\b(Japan|Japanese|Jap[oó]n|japon[eé]s)\b/i, 'jp'],
+  [/\b(South Korea|Korean|surcoreano)\b/i, 'kr'],
+  [/\b(Ukraine|Ukrainian|Ucrania|ucraniano)\b/i, 'ua'],
+  [/\b(Russia|Russian|Rusia|ruso)\b/i, 'ru'],
+  [/\b(Czech Republic|Czechia|Czech|checo)\b/i, 'cz'],
+  [/\b(Slovakia|Slovak|eslovaco)\b/i, 'sk'],
+  [/\b(Slovenia|Slovenian|esloveno)\b/i, 'si'],
+  [/\b(Romania|Romanian|rumano)\b/i, 'ro'],
+  [/\b(Bulgaria|Bulgarian|b[uú]lgaro)\b/i, 'bg'],
+  [/\b(Hungary|Hungarian|h[uú]ngaro)\b/i, 'hu'],
+  [/\b(Greece|Greek|Grecia|griego)\b/i, 'gr'],
+  [/\b(Ecuador|Ecuadorian|ecuatoriano)\b/i, 'ec'],
+  [/\b(Paraguay|Paraguayan|paraguayo)\b/i, 'py'],
+  [/\b(Peru|Peruvian|Per[uú]|peruano)\b/i, 'pe'],
+  [/\b(Venezuela|Venezuelan|venezolano)\b/i, 've'],
+  [/\b(Costa Rica|Costa Rican|costarricense)\b/i, 'cr'],
+  [/\b(Canada|Canadian|Canad[aá]|canadiense)\b/i, 'ca'],
+  [/\b(Australia|Australian|australiano)\b/i, 'au'],
+  [/\b(Bosnia|Bosnian|bosnio)\b/i, 'ba'],
+  [/\b(Georgia|Georgian|georgiano)\b/i, 'ge']
+];
+
+function detectLiveNationalityCode(wikitext, extract) {
+  const wt = String(wikitext || '');
+  const bpMatch = wt.match(/(?:birth_place|lugarnacimiento)\s*=\s*([^\n|]+)/i);
+  const bp = bpMatch ? bpMatch[1].replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1').trim() : '';
+  const isOtherCountry = /\b(Brazil|Brasil|Argentina|Mexico|Chile|Colombia|Portugal|France)\b/i.test(bp);
+  if (bp && !isOtherCountry) {
+    if (
+      LIVE_CAPV_NAVARRA_REGEX.test(bp) ||
+      (/\bVitoria\b/i.test(bp) && /\b(Spain|Espa[ñn]a|[ÁA]lava|Araba|Basque)\b/i.test(bp))
+    ) {
+      return 'ikurrina';
+    }
+  }
+  const intro = String(extract || '').slice(0, 350);
+  if (intro) {
+    let bestIdx = Infinity;
+    let bestCode = null;
+    for (const [rx, code] of LIVE_NATIONALITY_PATTERNS) {
+      const m = rx.exec(intro);
+      if (m && m.index < bestIdx) {
+        bestIdx = m.index;
+        bestCode = code;
+      }
+    }
+    if (bestCode) return bestCode;
+  }
+  if (bp) {
+    for (const [rx, code] of LIVE_NATIONALITY_PATTERNS) {
+      if (rx.test(bp)) return code;
+    }
+  }
+  return null;
+}
+
 async function fetchLivePlayerContext(playerName) {
   const cleanName = resolvePopNickname(playerName.trim());
   const cacheKey = playerName.trim().toLowerCase();
@@ -1286,6 +1382,7 @@ async function fetchLivePlayerContext(playerName) {
           title: cleanTitle,
           extract,
           stints,
+          natCode: detectLiveNationalityCode(rawWikitext, extract),
           score:
             searchRankBonus +
             (isPrimaryArticleWithoutParens ? 45 : 0) +
@@ -1369,6 +1466,7 @@ async function fetchLivePlayerContext(playerName) {
   parsedStintsCache.set(cacheKey, {
     canonicalName,
     stints: combinedStints,
+    natCode: enData?.natCode || esData?.natCode || null,
     alternates: alternateProfiles
   });
 
@@ -1440,12 +1538,14 @@ export async function gatherChainLiveContext(chain, selectedIds = []) {
           id: primary.id,
           canonicalName: primary.name,
           stints: primary.stints,
+          natCode: primary.natCode || null,
           fromLocalDb: true,
           alternates: dbCands.map((c) => ({
             rawId: `localdb:${c.id}`,
             id: c.id,
             canonicalName: c.name,
-            stints: c.stints
+            stints: c.stints,
+            natCode: c.natCode || null
           }))
         });
       } else {
