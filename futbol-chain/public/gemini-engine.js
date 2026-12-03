@@ -501,7 +501,7 @@ export async function loadPlayersDatabase() {
 
   localDbPromise = (async () => {
     try {
-      const resp = await fetch('./players-db.json?v=53');
+      const resp = await fetch('./players-db.json?v=54');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const raw = await resp.json();
       const teams = Array.isArray(raw.teams) ? raw.teams : [];
@@ -875,7 +875,7 @@ function findPlayerInVerifiedDb(queryName) {
   return all.length > 0 ? all[0] : null;
 }
 
-function parseYearsRange(rawYears) {
+function parseYearsRange(rawYears, isNational = false) {
   if (!rawYears) return null;
   const cleaned = rawYears
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -890,10 +890,11 @@ function parseYearsRange(rawYears) {
     return [Number(mBoth[1]), Number(mBoth[2])];
   }
 
-  // 2. Urte-tarte irekia gidoiarekin amaieran (aktibo jarraitzen du): "2017-" edo "2023-present"
+  // 2. Urte-tarte irekia gidoiarekin amaieran (aktibo jarraitzen du): "2017-" edo "2026-present"
+  //    Klubetan 2026/27 denboraldia = 2027 (2026ko udan joandakoekin [..–2026] ez nahasteko!); selekzioetan 2026.
   const mOpen = cleaned.match(/(\d{4})\s*-\s*(?:present|orain|actualidad|$)/i);
   if (mOpen) {
-    return [Number(mOpen[1]), 2026];
+    return [Number(mOpen[1]), isNational ? 2026 : 2027];
   }
 
   // 3. Urte bakarra gidoirik gabe (adib. Pedro Gonçalves selekzioan: "2021"): [2021, 2021]
@@ -951,7 +952,7 @@ function extractStintsFromWikitext(wikitext) {
     const rawClub = fields[`clubs${i}`] || fields[`club${i}`];
     const rawYrs = fields[`years${i}`] || fields[`year${i}`];
     const team = normalizeTeamName(rawClub);
-    const range = parseYearsRange(rawYrs);
+    const range = parseYearsRange(rawYrs, false);
     if (team && range) {
       stints.push([team, range[0], range[1]]);
     }
@@ -962,7 +963,7 @@ function extractStintsFromWikitext(wikitext) {
   if (!isManager && (fields.currentclub || fields.club)) {
     const curTeam = normalizeTeamName(fields.currentclub || fields.club);
     if (curTeam && !stints.some((s) => s[0].toLowerCase() === curTeam.toLowerCase())) {
-      stints.push([curTeam, 2025, 2026]);
+      stints.push([curTeam, 2026, 2027]);
     }
   }
 
@@ -973,9 +974,9 @@ function extractStintsFromWikitext(wikitext) {
     const rawNat = fields[`nationalteam${i}`];
     const rawNyrs = fields[`nationalyears${i}`];
     const rawCaps = fields[`nationalcaps${i}`];
-    if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic|\bB\b|Euskal|Catalonia|Catalunya/i.test(rawNat)) {
+    if (rawNat && !/U-?\d{2}|Sub-?\d{2}|Youth|Olympic|\bB\b|Euskal|Basque Country|Catalonia|Catalunya/i.test(rawNat)) {
       const natTeam = normalizeTeamName(rawNat);
-      const range = parseYearsRange(rawNyrs);
+      const range = parseYearsRange(rawNyrs, true);
       const capsNum = rawCaps ? parseInt(rawCaps.replace(/\D/g, ''), 10) : null;
       if (natTeam && range) {
         seniorNationalEntries.push({ natTeam, range, capsNum });
