@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=49" />
+  <link rel="stylesheet" href="./styles.css?v=57" />
 </head>
 <body>
   <div class="pitch-bg"></div>
@@ -208,6 +208,7 @@
       <!-- Katebegiz katebegiko azterketa -->
       <div class="result-block">
         <h3>📋 Azterketa katebegiz katebegi</h3>
+        <p class="career-tap-hint">👆 Sakatu edozein jokalari bere ibilbidea ikusteko</p>
         <div id="stepsBreakdown" class="steps-breakdown"></div>
       </div>
 
@@ -258,7 +259,7 @@
         </ol>
         <div class="rules-footer">
           <span class="rules-credits">⚽ by Paulinho &amp; Inharto</span>
-          <span class="rules-version-tag">FutbolKatea AA — v1.56</span>
+          <span class="rules-version-tag">FutbolKatea AA — v1.57</span>
         </div>
       </div>
     </div>
@@ -324,6 +325,32 @@
     </div>
   </div>
 
+  <!-- Jokalariaren Ibilbidearen Modala (1. Mailako Klubak + Selekzioa banderarekin) -->
+  <div id="playerCareerModal" class="modal-backdrop hidden">
+    <div class="modal-card career-modal-card">
+      <div class="modal-header career-modal-header">
+        <div class="career-title-wrap">
+          <span id="careerPlayerFlag" class="career-header-flag">⚽</span>
+          <div>
+            <h3 id="careerPlayerName">Jokalaria</h3>
+            <span class="career-subtitle">1. Mailako ibilbidea eta Selekzioa</span>
+          </div>
+        </div>
+        <button id="btnCloseCareer" class="btn-close-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body career-modal-body">
+        <div class="career-section">
+          <div class="career-section-label">🌍 SELEKZIO NAZIONALA</div>
+          <div id="careerNationalList" class="career-national-list"></div>
+        </div>
+        <div class="career-section">
+          <div class="career-section-label">🏟️ 1. MAILAKO KLUBAK</div>
+          <div id="careerClubsList" class="career-clubs-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- API Gakoaren Konfigurazio Modala -->
   <div id="apiKeyModal" class="modal-backdrop hidden">
     <div class="modal-card">
@@ -359,6 +386,6 @@
   <!-- Jakinarazpenen Toast-a -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="./app.js?v=56"></script>
+  <script type="module" src="./app.js?v=57"></script>
 </body>
 </html>

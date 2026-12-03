@@ -589,6 +589,43 @@ export function getLocalDbPlayerById(id) {
   return localDbState.byId.get(id) || null;
 }
 
+export function getPlayerCareerProfile(playerName, playerId = null) {
+  // 1. QID zehatza badugu (homonimoak bereizteko %100 zehatza)
+  if (playerId && localDbState && localDbState.byId.has(playerId)) {
+    const p = localDbState.byId.get(playerId);
+    return { id: p.id, name: p.name, stints: p.stints };
+  }
+
+  // 2. Egiaztapenean erabilitako cachea (kanpoko jokalariak + desanbiguatuak barne!)
+  const key = String(playerName || '').trim().toLowerCase();
+  if (key && parsedStintsCache.has(key)) {
+    const cached = parsedStintsCache.get(key);
+    if (cached?.stints?.length) {
+      return { id: cached.id || null, name: cached.canonicalName || playerName, stints: cached.stints };
+    }
+  }
+  for (const [, cached] of parsedStintsCache.entries()) {
+    if (cached?.canonicalName && stripAccents(cached.canonicalName) === stripAccents(playerName) && cached.stints?.length) {
+      return { id: cached.id || null, name: cached.canonicalName, stints: cached.stints };
+    }
+  }
+
+  // 3. Bilatu gure 5.255 jokalariko DB lokalean
+  const dbMatches = resolveLocalDbCandidates(playerName);
+  if (dbMatches.length > 0) {
+    const p = dbMatches[0];
+    return { id: p.id, name: p.name, stints: p.stints };
+  }
+
+  // 4. Azken fallback-a: VERIFIED_PLAYERS_DB
+  const vKey = findPlayerInVerifiedDb(playerName);
+  if (vKey && VERIFIED_PLAYERS_DB[vKey]) {
+    return { id: null, name: vKey, stints: VERIFIED_PLAYERS_DB[vKey] };
+  }
+
+  return null;
+}
+
 export function searchLocalPlayers(query, limit = 6) {
   if (!localDbState) return [];
   const qNorm = stripAccents(query);
@@ -816,10 +853,13 @@ function computeFullDbShortestPathBFS(startName, startStints, endName, endStints
   }
 
   const chainNodes = [endNode.name];
+  const chainIds = [endNode.id && !String(endNode.id).startsWith('__') ? endNode.id : null];
   const steps = [
     {
       from: foundParentOfEnd.node.name,
+      fromId: foundParentOfEnd.node.id && !String(foundParentOfEnd.node.id).startsWith('__') ? foundParentOfEnd.node.id : null,
       to: endNode.name,
+      toId: endNode.id && !String(endNode.id).startsWith('__') ? endNode.id : null,
       teams: foundParentOfEnd.overlap.teams,
       period: foundParentOfEnd.overlap.period
     }
@@ -828,22 +868,28 @@ function computeFullDbShortestPathBFS(startName, startStints, endName, endStints
   let curNode = foundParentOfEnd.node;
   while (curNode && curNode.id !== startNode.id) {
     chainNodes.push(curNode.name);
+    chainIds.push(curNode.id && !String(curNode.id).startsWith('__') ? curNode.id : null);
     const pInfo = parent.get(curNode.id);
     if (!pInfo) break;
     steps.push({
       from: pInfo.prev.name,
+      fromId: pInfo.prev.id && !String(pInfo.prev.id).startsWith('__') ? pInfo.prev.id : null,
       to: curNode.name,
+      toId: curNode.id && !String(curNode.id).startsWith('__') ? curNode.id : null,
       teams: pInfo.overlap.teams,
       period: pInfo.overlap.period
     });
     curNode = pInfo.prev;
   }
   chainNodes.push(startNode.name);
+  chainIds.push(startNode.id && !String(startNode.id).startsWith('__') ? startNode.id : null);
   chainNodes.reverse();
+  chainIds.reverse();
   steps.reverse();
 
   return {
     chain: chainNodes,
+    chainIds,
     stepsCount: steps.length,
     steps
   };
@@ -1556,6 +1602,8 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
     const nameB = canonicalChain[i + 1];
     parsed.steps[i].from = nameA;
     parsed.steps[i].to = nameB;
+    parsed.steps[i].fromId = pA?.id || null;
+    parsed.steps[i].toId = pB?.id || null;
 
     const mathOverlap = pA && pB ? findStintsOverlap(pA.stints, pB.stints) : null;
     if (mathOverlap) {
@@ -1611,6 +1659,7 @@ function enforceMathematicalTruth(parsed, chain, precalculatedBfsPath) {
 
     parsed.optimalPath = {
       chain: precalculatedBfsPath.chain,
+      chainIds: precalculatedBfsPath.chainIds || [],
       stepsCount: precalculatedBfsPath.stepsCount,
       steps: precalculatedBfsPath.steps,
       commentary

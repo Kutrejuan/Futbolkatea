@@ -3,8 +3,9 @@ import {
   loadPlayersDatabase,
   searchLocalPlayers,
   isLocalDbTier1,
-  resolveSpokenPlayerName
-} from './gemini-engine.js?v=56';
+  resolveSpokenPlayerName,
+  getPlayerCareerProfile
+} from './gemini-engine.js?v=57';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -165,6 +166,7 @@ const resultSection = document.getElementById('resultSection');
 const apiKeyModal = document.getElementById('apiKeyModal');
 const rulesModal = document.getElementById('rulesModal');
 const statsModal = document.getElementById('statsModal');
+const playerCareerModal = document.getElementById('playerCareerModal');
 const topbarStreakBadge = document.getElementById('topbarStreakBadge');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiKeyStatusDot = document.getElementById('apiKeyStatusDot');
@@ -743,6 +745,31 @@ function setupEventListeners() {
       }
     });
   }
+
+  // Jokalariaren ibilbidearen popupa (klik edozein jokalari izenetan emaitzen panelean)
+  if (resultSection) {
+    resultSection.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-career-name]');
+      if (!target) return;
+      const pName = target.dataset.careerName;
+      const pId = target.dataset.careerId || null;
+      if (pName) openPlayerCareerModal(pName, pId);
+    });
+  }
+  const btnCloseCareerEl = document.getElementById('btnCloseCareer');
+  if (btnCloseCareerEl && playerCareerModal) {
+    btnCloseCareerEl.addEventListener('click', () => {
+      playerCareerModal.classList.add('hidden');
+    });
+    playerCareerModal.addEventListener('click', (e) => {
+      if (e.target === playerCareerModal) playerCareerModal.classList.add('hidden');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && playerCareerModal && !playerCareerModal.classList.contains('hidden')) {
+      playerCareerModal.classList.add('hidden');
+    }
+  });
 
   // Admin Modu Sekretua: Sakatu 3 aldiz jarraian goiko logoa API Gakoaren botoia agertzeko/ezkutatzeko
   const brandLogo = document.querySelector('.brand-logo');
@@ -1534,9 +1561,9 @@ function renderVerificationResult(result) {
       <div class="step-card-header">
         <div class="step-players">
           <span>${isOk ? '✅' : '❌'}</span>
-          <span>${escapeHtml(step.from || '')}</span>
+          <button type="button" class="career-player-link" data-career-name="${escapeHtml(step.from || '')}" data-career-id="${escapeHtml(step.fromId || '')}">${escapeHtml(step.from || '')}</button>
           <span>↔</span>
-          <span>${escapeHtml(step.to || '')}</span>
+          <button type="button" class="career-player-link" data-career-name="${escapeHtml(step.to || '')}" data-career-id="${escapeHtml(step.toId || '')}">${escapeHtml(step.to || '')}</button>
         </div>
         <span class="step-team-badge">
           ${escapeHtml(step.teams || (isOk ? 'Taldekideak' : 'Ez ziren taldekide izan'))}
@@ -1557,6 +1584,7 @@ function renderVerificationResult(result) {
   if (result.optimalPath && Array.isArray(result.optimalPath.chain) && result.optimalPath.chain.length >= 2) {
     optimalBox.classList.remove('hidden');
     const optChain = result.optimalPath.chain;
+    const optChainIds = Array.isArray(result.optimalPath.chainIds) ? result.optimalPath.chainIds : [];
     const optIntermediates = Math.max(0, optChain.length - 2);
     optimalStepsBadge.textContent =
       optIntermediates === 0
@@ -1566,13 +1594,16 @@ function renderVerificationResult(result) {
         : `Tarteko ${optIntermediates} katebegi`;
 
     optimalChainVisual.innerHTML = optChain
-      .map((name) => `<span class="optimal-pill">${escapeHtml(name)}</span>`)
+      .map(
+        (name, idx) =>
+          `<button type="button" class="optimal-pill optimal-pill-btn" data-career-name="${escapeHtml(name)}" data-career-id="${escapeHtml(optChainIds[idx] || '')}">${escapeHtml(name)}</button>`
+      )
       .join('<span class="optimal-arrow">→</span>');
 
     optimalStepsDetails.innerHTML = (result.optimalPath.steps || [])
       .map(
         (s) =>
-          `<div>• <strong>${escapeHtml(s.from)} ↔ ${escapeHtml(s.to)}:</strong> ${escapeHtml(s.teams || '')} ${
+          `<div>• <strong><button type="button" class="career-player-link" data-career-name="${escapeHtml(s.from)}" data-career-id="${escapeHtml(s.fromId || '')}">${escapeHtml(s.from)}</button> ↔ <button type="button" class="career-player-link" data-career-name="${escapeHtml(s.to)}" data-career-id="${escapeHtml(s.toId || '')}">${escapeHtml(s.to)}</button>:</strong> ${escapeHtml(s.teams || '')} ${
             s.period ? `(${escapeHtml(s.period)})` : ''
           }</div>`
       )
@@ -1670,6 +1701,341 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// ============================================================================
+// JOKALARIAREN IBILBIDEAREN POPUP-A (1. MAILAKO KLUBAK + SELEKZIOA BANDERAREKIN)
+// ============================================================================
+const NATIONAL_TEAM_FLAGS = {
+  'espainiako selekzioa': '🇪🇸',
+  'frantziako selekzioa': '🇫🇷',
+  'argentinako selekzioa': '🇦🇷',
+  'brasilgo selekzioa': '🇧🇷',
+  'portugalgo selekzioa': '🇵🇹',
+  'ingalaterrako selekzioa': '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+  'italiako selekzioa': '🇮🇹',
+  'alemaniako selekzioa': '🇩🇪',
+  '(west) germany selekzioa': '🇩🇪',
+  'west germany / germany selekzioa': '🇩🇪',
+  'west germany/germany selekzioa': '🇩🇪',
+  'east germany selekzioa': '🇩🇪',
+  'herbehereetako selekzioa': '🇳🇱',
+  'belgikako selekzioa': '🇧🇪',
+  'kroaziako selekzioa': '🇭🇷',
+  'uruguaiko selekzioa': '🇺🇾',
+  'norvegiako selekzioa': '🇳🇴',
+  'egiptoko selekzioa': '🇪🇬',
+  'poloniako selekzioa': '🇵🇱',
+  'suediako selekzioa': '🇸🇪',
+  'bulgariako selekzioa': '🇧🇬',
+  'danimarkako selekzioa': '🇩🇰',
+  'errumaniako selekzioa': '🇷🇴',
+  'turkiako selekzioa': '🇹🇷',
+  'serbiako selekzioa': '🇷🇸',
+  'fr yugoslavia selekzioa': '🇷🇸',
+  'ukrainako selekzioa': '🇺🇦',
+  'japoniako selekzioa': '🇯🇵',
+  'marokoko selekzioa': '🇲🇦',
+  'nigeriako selekzioa': '🇳🇬',
+  'georgiako selekzioa': '🇬🇪',
+  'boli kostako selekzioa': '🇨🇮',
+  'kamerungo selekzioa': '🇨🇲',
+  'ghanako selekzioa': '🇬🇭',
+  'kolonbiako selekzioa': '🇨🇴',
+  'txileko selekzioa': '🇨🇱',
+  'mexikoko selekzioa': '🇲🇽',
+  'aebko selekzioa': '🇺🇸',
+  'hego koreako selekzioa': '🇰🇷',
+  'suitzako selekzioa': '🇨🇭',
+  'austriako selekzioa': '🇦🇹',
+  'eskoziako selekzioa': '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+  'galesko selekzioa': '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
+  'txekiako selekzioa': '🇨🇿',
+  'senegalgo selekzioa': '🇸🇳',
+  'aljeriako selekzioa': '🇩🇿',
+  'ekuadorreko selekzioa': '🇪🇨',
+  'paraguaiko selekzioa': '🇵🇾',
+  'peruko selekzioa': '🇵🇪',
+  'venezuelako selekzioa': '🇻🇪',
+  'costa ricako selekzioa': '🇨🇷',
+  'kanadako selekzioa': '🇨🇦',
+  'eslovakiako selekzioa': '🇸🇰',
+  'esloveniako selekzioa': '🇸🇮',
+  'hungariako selekzioa': '🇭🇺',
+  'greziako selekzioa': '🇬🇷',
+  'errusiako selekzioa': '🇷🇺',
+  'ussr selekzioa': '🇷🇺',
+  'cis selekzioa': '🇷🇺',
+  'irlandako selekzioa': '🇮🇪',
+  'ipar irlandako selekzioa': '🇬🇧',
+  'great britain selekzioa': '🇬🇧',
+  'albania selekzioa': '🇦🇱',
+  'andorra selekzioa': '🇦🇩',
+  'angola selekzioa': '🇦🇴',
+  'armenia selekzioa': '🇦🇲',
+  'australia selekzioa': '🇦🇺',
+  'azerbaijan selekzioa': '🇦🇿',
+  'belarus selekzioa': '🇧🇾',
+  'benin selekzioa': '🇧🇯',
+  'bolivia selekzioa': '🇧🇴',
+  'bosnia and herzegovina selekzioa': '🇧🇦',
+  'burkina faso selekzioa': '🇧🇫',
+  'burundi selekzioa': '🇧🇮',
+  'cape verde selekzioa': '🇨🇻',
+  'central african republic selekzioa': '🇨🇫',
+  'china selekzioa': '🇨🇳',
+  'congo selekzioa': '🇨🇬',
+  'dr congo selekzioa': '🇨🇩',
+  'curacao selekzioa': '🇨🇼',
+  'cyprus selekzioa': '🇨🇾',
+  'dominican republic selekzioa': '🇩🇴',
+  'el salvador selekzioa': '🇸🇻',
+  'equatorial guinea selekzioa': '🇬🇶',
+  'eritrea selekzioa': '🇪🇷',
+  'estonia selekzioa': '🇪🇪',
+  'faroe islands selekzioa': '🇫🇴',
+  'finland selekzioa': '🇫🇮',
+  'gabon selekzioa': '🇬🇦',
+  'gambia selekzioa': '🇬🇲',
+  'gibraltar selekzioa': '🇬🇮',
+  'guadeloupe selekzioa': '🇬🇵',
+  'guam selekzioa': '🇬🇺',
+  'guinea selekzioa': '🇬🇳',
+  'guinea-bissau selekzioa': '🇬🇼',
+  'haiti selekzioa': '🇭🇹',
+  'honduras selekzioa': '🇭🇳',
+  'iceland selekzioa': '🇮🇸',
+  'indonesia selekzioa': '🇮🇩',
+  'iran selekzioa': '🇮🇷',
+  'iraq selekzioa': '🇮🇶',
+  'israel selekzioa': '🇮🇱',
+  'jamaica selekzioa': '🇯🇲',
+  'kenya selekzioa': '🇰🇪',
+  'kosovo selekzioa': '🇽🇰',
+  'latvia selekzioa': '🇱🇻',
+  'liberia selekzioa': '🇱🇷',
+  'lithuania selekzioa': '🇱🇹',
+  'macedonia selekzioa': '🇲🇰',
+  'north macedonia selekzioa': '🇲🇰',
+  'madagascar selekzioa': '🇲🇬',
+  'malaysia selekzioa': '🇲🇾',
+  'mali selekzioa': '🇲🇱',
+  'martinique selekzioa': '🇲🇶',
+  'montenegro selekzioa': '🇲🇪',
+  'new zealand selekzioa': '🇳🇿',
+  'panama selekzioa': '🇵🇦',
+  'philippines selekzioa': '🇵🇭',
+  'qatar selekzioa': '🇶🇦',
+  'saudi arabia selekzioa': '🇸🇦',
+  'seychelles selekzioa': '🇸🇨',
+  'sierra leone selekzioa': '🇸🇱',
+  'south africa selekzioa': '🇿🇦',
+  'suriname selekzioa': '🇸🇷',
+  'thailand selekzioa': '🇹🇭',
+  'togo selekzioa': '🇹🇬',
+  'trinidad and tobago selekzioa': '🇹🇹',
+  'tunisia selekzioa': '🇹🇳',
+  'united arab emirates selekzioa': '🇦🇪',
+  'uzbekistan selekzioa': '🇺🇿',
+  'zimbabwe selekzioa': '🇿🇼'
+};
+
+function getNationalTeamFlag(teamName) {
+  const norm = normalizeSimple(teamName);
+  if (NATIONAL_TEAM_FLAGS[norm]) return NATIONAL_TEAM_FLAGS[norm];
+  if (/yugoslavia|serbia/i.test(norm)) return '🇷🇸';
+  if (/germany/i.test(norm)) return '🇩🇪';
+  return '🌍';
+}
+
+function isSeniorNationalTeam(teamName) {
+  if (!/selekzioa/i.test(teamName)) return false;
+  if (/\b(amateur|futsal|beach|military|schoolboys|under-?\d+|u-?\d+|b team|a'|a2|olympics?|asturias|navarre|corsica|padania|sardinia|16|17|18)\b/i.test(teamName)) {
+    return false;
+  }
+  return true;
+}
+
+const TOP_FLIGHT_CLUBS_LIST = [
+  // LaLiga (1. Maila aktualak eta historikoak)
+  'Real Madrid', 'FC Barcelona', 'Atlético de Madrid', 'Athletic Club', 'Real Sociedad',
+  'Sevilla FC', 'Valencia CF', 'Villarreal CF', 'Real Betis', 'Celta de Vigo',
+  'CA Osasuna', 'Deportivo Alavés', 'Girona FC', 'Getafe CF', 'RCD Mallorca',
+  'Rayo Vallecano', 'UD Las Palmas', 'RCD Espanyol', 'Real Valladolid', 'CD Leganés',
+  'Deportivo de La Coruña', 'Real Zaragoza', 'Málaga CF', 'SD Eibar', 'Sporting de Gijón',
+  'Racing de Santander', 'Levante UD', 'Elche CF', 'Granada CF', 'Cádiz CF',
+  'UD Almería', 'Oviedo', 'Real Oviedo', 'Tenerife', 'Albacete', 'Huesca',
+  'Recreativo', 'Numancia', 'Córdoba', 'Gimnàstic', 'Hércules', 'Murcia',
+  'Salamanca', 'Compostela', 'Logroñés', 'Mérida', 'Extremadura', 'Xerez',
+  // Premier League (1. Maila aktualak eta historikoak)
+  'Manchester United', 'Manchester City', 'Liverpool FC', 'Arsenal FC', 'Chelsea FC',
+  'Tottenham Hotspur', 'Newcastle United', 'Aston Villa', 'Everton FC', 'West Ham United',
+  'Wolverhampton Wanderers', 'Brighton & Hove Albion', 'Leicester City', 'Crystal Palace',
+  'Fulham FC', 'Brentford FC', 'Nottingham Forest', 'Leeds United', 'Blackburn Rovers',
+  'Southampton FC', 'AFC Bournemouth', 'Sunderland', 'Middlesbrough', 'Watford',
+  'Stoke City', 'West Bromwich Albion', 'Bolton Wanderers', 'Norwich City', 'Swansea City',
+  'Derby County', 'Hull City', 'Burnley', 'Wigan Athletic', 'Portsmouth', 'Reading',
+  'Sheffield United', 'Charlton Athletic', 'Ipswich Town', 'Cardiff City', 'Coventry City',
+  'Sheffield Wednesday', 'Birmingham City', 'Queens Park Rangers', 'Luton Town',
+  'Huddersfield Town', 'Blackpool', 'Wimbledon', 'Oldham Athletic',
+  // Serie A
+  'Juventus', 'AC Milan', 'Inter Milan', 'AS Roma', 'SSC Napoli', 'SS Lazio',
+  'ACF Fiorentina', 'Atalanta', 'Parma', 'Sampdoria', 'Udinese', 'Genoa', 'Torino',
+  'Bologna', 'Cagliari', 'Hellas Verona', 'Verona', 'Palermo', 'Empoli', 'Sassuolo',
+  'Chievo', 'Lecce', 'Brescia', 'Perugia', 'Como', 'Pescara', 'Monza', 'Salernitana',
+  'Spezia', 'Venezia', 'Frosinone', 'Cremonese', 'Bari', 'Siena', 'Catania', 'Livorno',
+  'Reggina', 'Messina', 'Vicenza', 'Piacenza', 'Cesena', 'Benevento', 'Crotone', 'SPAL', 'Ascoli',
+  // Bundesliga
+  'Bayern Munich', 'Borussia Dortmund', 'Bayer Leverkusen', 'RB Leipzig', 'Schalke 04',
+  'Werder Bremen', 'VfB Stuttgart', 'Borussia Mönchengladbach', 'Eintracht Frankfurt',
+  'VfL Wolfsburg', 'Hamburger SV', '1. FC Kaiserslautern', 'Hertha BSC', '1. FC Köln',
+  'Hannover 96', 'Mainz 05', '1. FC Nürnberg', 'TSG Hoffenheim', 'SC Freiburg',
+  'FC Augsburg', 'VfL Bochum', 'Union Berlin', 'FC St. Pauli', '1. FC Heidenheim',
+  'Arminia Bielefeld', 'Fortuna Düsseldorf', 'SV Darmstadt 98', 'SC Paderborn 07',
+  'Hansa Rostock', '1860 Munich', 'Karlsruher SC', 'MSV Duisburg', 'Energie Cottbus',
+  // Ligue 1
+  'Paris Saint-Germain', 'Olympique de Marseille', 'Olympique Lyonnais', 'AS Monaco',
+  'Lille OSC', 'Girondins de Bordeaux', 'Stade Rennais', 'OGC Nice', 'Saint-Étienne',
+  'Lens', 'Nantes', 'Toulouse', 'Metz', 'Strasbourg', 'Auxerre', 'Montpellier',
+  'Sochaux', 'Lorient', 'Brest', 'Stade Brestois', 'Reims', 'Stade de Reims', 'Angers',
+  'Le Havre', 'Troyes', 'Bastia', 'Nancy', 'Caen', 'Guingamp', 'Dijon', 'Amiens',
+  'Clermont', 'Ajaccio', 'Nîmes', 'Valenciennes', 'Sedan',
+  // Eredivisie & Liga Portuguesa & Eskozia & Belgika
+  'Ajax', 'PSV Eindhoven', 'Feyenoord', 'AZ', 'Twente', 'Vitesse', 'Heerenveen',
+  'Utrecht', 'Groningen', 'NEC', 'Willem II', 'Sparta Rotterdam', 'Roda JC', 'NAC Breda',
+  'SL Benfica', 'FC Porto', 'Sporting CP', 'SC Braga', 'Boavista', 'Vitória de Guimarães',
+  'Rio Ave', 'Marítimo', 'Paços de Ferreira', 'Belenenses', 'Gil Vicente', 'Famalicão',
+  'Estoril', 'Moreirense', 'Arouca', 'Santa Clara', 'Nacional',
+  'Celtic FC', 'Rangers FC', 'Aberdeen', 'Heart of Midlothian', 'Hibernian', 'Dundee United',
+  'Anderlecht', 'Club Brugge', 'Standard Liège', 'Genk', 'Gent', 'Royal Antwerp', 'Antwerp',
+  'Union SG', 'Union Saint-Gilloise', 'Charleroi', 'Mechelen',
+  // Turkia, Grezia, Errusia, Ukraina, Austria, Suitza, Eskandinavia, Europa Ekialdea
+  'Galatasaray', 'Fenerbahçe', 'Beşiktaş', 'Trabzonspor', 'İstanbul Başakşehir', 'Başakşehir',
+  'Bursaspor', 'Kasımpaşa', 'Antalyaspor', 'Sivasspor', 'Konyaspor', 'Alanyaspor', 'Adana Demirspor',
+  'Olympiacos', 'Panathinaikos', 'AEK Athens', 'PAOK', 'Aris',
+  'Spartak Moscow', 'CSKA Moscow', 'Zenit Saint Petersburg', 'Lokomotiv Moscow',
+  'Dynamo Moscow', 'Rubin Kazan', 'Krasnodar', 'Anzhi Makhachkala',
+  'Dynamo Kyiv', 'Shakhtar Donetsk', 'Dnipro',
+  'Red Bull Salzburg', 'Rapid Wien', 'Austria Wien', 'Sturm Graz', 'LASK',
+  'Basel', 'Young Boys', 'Zürich', 'Grasshopper', 'Servette', 'Sion',
+  'Copenhagen', 'Brøndby', 'Midtjylland', 'Nordsjælland',
+  'Rosenborg', 'Molde', 'Bodø/Glimt', 'Malmö FF', 'AIK', 'IFK Göteborg', 'Djurgården',
+  'Lech Poznań', 'Legia Warsaw', 'Sparta Prague', 'Slavia Prague', 'Viktoria Plzeň',
+  'Dinamo Zagreb', 'Hajduk Split', 'Rijeka', 'Red Star Belgrade', 'Partizan',
+  'Ferencváros', 'FCSB', 'Steaua București', 'Anorthosis', 'APOEL',
+  // Hego Amerika (Argentina, Brasil, Uruguai, Txile, Kolonbia, Paraguai, Peru, Ekuador)
+  'River Plate', 'Boca Juniors', 'Independiente', 'Racing Club', 'San Lorenzo',
+  'Rosario Central', "Newell's Old Boys", 'Estudiantes', 'Argentinos Juniors',
+  'Vélez Sarsfield', 'Lanús', 'Banfield', 'Huracán', 'Talleres', 'Defensa y Justicia',
+  'Colón', 'Gimnasia y Esgrima La Plata', 'Belgrano', 'Tigre',
+  'Flamengo', 'Palmeiras', 'São Paulo FC', 'Corinthians', 'Santos FC', 'Cruzeiro',
+  'Grêmio', 'Internacional', 'Vasco da Gama', 'Fluminense', 'Atlético Mineiro',
+  'Botafogo', 'Athletico Paranaense', 'Bahia', 'Fortaleza', 'Red Bull Bragantino',
+  'Coritiba', 'Goiás', 'Sport Recife', 'Vitória', 'Avaí',
+  'Peñarol', 'Defensor Sporting', 'Danubio',
+  'Colo-Colo', 'Universidad de Chile', 'Universidad Católica',
+  'Atlético Nacional', 'Millonarios', 'América de Cali', 'Junior',
+  'Olimpia', 'Cerro Porteño', 'Alianza Lima', 'Universitario', 'LDU Quito', 'Independiente del Valle',
+  // MLS, Liga MX, Saudi Pro League, Qatar, J-League
+  'Inter Miami', 'LA Galaxy', 'New York City FC', 'Los Angeles FC', 'Chicago Fire',
+  'New York Red Bulls', 'Toronto FC', 'Atlanta United', 'Seattle Sounders', 'Orlando City',
+  'D.C. United', 'Sporting Kansas City', 'Columbus Crew', 'FC Cincinnati', 'Philadelphia Union',
+  'Houston Dynamo', 'FC Dallas', 'CF Montréal', 'Montreal Impact', 'Vancouver Whitecaps',
+  'Portland Timbers', 'San Jose Earthquakes', 'New England Revolution', 'New York Cosmos',
+  'América', 'Club América', 'Monterrey', 'Tigres UANL', 'Cruz Azul', 'Guadalajara', 'UNAM',
+  'Pachuca', 'Toluca', 'León', 'Santos Laguna', 'Atlas', 'Tijuana',
+  'Al-Nassr', 'Al-Hilal', 'Al-Ittihad', 'Al-Ahli', 'Al-Shabab', 'Al-Ettifaq', 'Al-Qadsiah',
+  'Al-Taawoun', 'Al-Fateh', 'Al-Fayha', 'Al Sadd', 'Al-Duhail', 'Al-Rayyan', 'Al-Gharafa',
+  'Vissel Kobe', 'Urawa Red Diamonds', 'Gamba Osaka', 'Kashima Antlers', 'Yokohama F. Marinos',
+  'Kawasaki Frontale', 'FC Tokyo', 'Cerezo Osaka', 'Nagoya Grampus', 'Sanfrecce Hiroshima'
+];
+
+const TOP_FLIGHT_CLUBS_SET = new Set(TOP_FLIGHT_CLUBS_LIST.map(normalizeSimple));
+
+function isTopFlightClub(teamName) {
+  return TOP_FLIGHT_CLUBS_SET.has(normalizeSimple(teamName));
+}
+
+function formatCareerYears(start, end) {
+  if (end >= 2027) return `${start}–orain`;
+  if (start === end) return `${start}`;
+  return `${start}–${end}`;
+}
+
+function openPlayerCareerModal(playerName, playerId = null) {
+  if (!playerCareerModal) return;
+  const profile = getPlayerCareerProfile(playerName, playerId);
+
+  const headerFlagEl = document.getElementById('careerPlayerFlag');
+  const nameEl = document.getElementById('careerPlayerName');
+  const natListEl = document.getElementById('careerNationalList');
+  const clubsListEl = document.getElementById('careerClubsList');
+
+  nameEl.textContent = profile?.name || playerName;
+
+  if (!profile || !Array.isArray(profile.stints) || profile.stints.length === 0) {
+    headerFlagEl.textContent = '⚽';
+    natListEl.innerHTML = '<p class="career-empty-note">Ez dago selekzio daturik eskuragarri.</p>';
+    clubsListEl.innerHTML = '<p class="career-empty-note">Ez dago jokalari honen ibilbide daturik datu-basean.</p>';
+    playerCareerModal.classList.remove('hidden');
+    return;
+  }
+
+  const nationalStints = profile.stints
+    .filter(([t]) => isSeniorNationalTeam(t))
+    .sort((a, b) => a[1] - b[1]);
+
+  const allClubStints = profile.stints
+    .filter(([t]) => !/selekzioa/i.test(t))
+    .sort((a, b) => a[1] - b[1]);
+
+  const topFlightStints = allClubStints.filter(([t]) => isTopFlightClub(t));
+  const clubsToShow = topFlightStints.length > 0 ? topFlightStints : allClubStints;
+
+  // Goiburuko bandera: selekzio absolutu nagusiarena (edo ⚽ debutatu ez badu)
+  if (nationalStints.length > 0) {
+    const primaryNat = nationalStints[nationalStints.length - 1][0];
+    headerFlagEl.textContent = getNationalTeamFlag(primaryNat);
+  } else {
+    headerFlagEl.textContent = '⚽';
+  }
+
+  if (nationalStints.length > 0) {
+    natListEl.innerHTML = nationalStints
+      .map(([team, s, e]) => {
+        const flag = getNationalTeamFlag(team);
+        const cleanNatName = team.replace(/<br\s*\/?>/gi, ' ').trim();
+        return `
+          <div class="career-row career-row-national">
+            <span class="career-row-team">
+              <span class="career-row-flag">${flag}</span>
+              <span>${escapeHtml(cleanNatName)}</span>
+            </span>
+            <span class="career-row-years">${escapeHtml(formatCareerYears(s, e))}</span>
+          </div>
+        `;
+      })
+      .join('');
+  } else {
+    natListEl.innerHTML = '<p class="career-empty-note">Selekzio absolutuan debutatu gabe.</p>';
+  }
+
+  if (clubsToShow.length > 0) {
+    clubsListEl.innerHTML = clubsToShow
+      .map(
+        ([team, s, e]) => `
+          <div class="career-row">
+            <span class="career-row-team">${escapeHtml(team)}</span>
+            <span class="career-row-years">${escapeHtml(formatCareerYears(s, e))}</span>
+          </div>
+        `
+      )
+      .join('');
+  } else {
+    clubsListEl.innerHTML = '<p class="career-empty-note">Ez dago 1. mailako klubik erregistratuta.</p>';
+  }
+
+  playerCareerModal.classList.remove('hidden');
 }
 
 init();
