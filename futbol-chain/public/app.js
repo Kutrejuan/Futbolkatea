@@ -5,7 +5,7 @@ import {
   isLocalDbTier1,
   resolveSpokenPlayerName,
   getPlayerCareerProfile
-} from './gemini-engine.js?v=57';
+} from './gemini-engine.js?v=59';
 import {
   TIER_1_SUPERSTARS,
   TIER_2_KNOWN_STARTERS,
@@ -167,6 +167,7 @@ const apiKeyModal = document.getElementById('apiKeyModal');
 const rulesModal = document.getElementById('rulesModal');
 const statsModal = document.getElementById('statsModal');
 const playerCareerModal = document.getElementById('playerCareerModal');
+const ikurrinaEasterEggModal = document.getElementById('ikurrinaEasterEggModal');
 const topbarStreakBadge = document.getElementById('topbarStreakBadge');
 const apiKeyInput = document.getElementById('apiKeyInput');
 const apiKeyStatusDot = document.getElementById('apiKeyStatusDot');
@@ -766,10 +767,30 @@ function setupEventListeners() {
     });
   }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && playerCareerModal && !playerCareerModal.classList.contains('hidden')) {
-      playerCareerModal.classList.add('hidden');
+    if (e.key === 'Escape') {
+      if (ikurrinaEasterEggModal && !ikurrinaEasterEggModal.classList.contains('hidden')) {
+        ikurrinaEasterEggModal.classList.add('hidden');
+      } else if (playerCareerModal && !playerCareerModal.classList.contains('hidden')) {
+        playerCareerModal.classList.add('hidden');
+      }
     }
   });
+
+  // Easter Egg: Ikurriñan klik egitean -> Ikurriña handia haizean + aldarrikapena!
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-easter-ikurrina]')) {
+      openIkurrinaEasterEgg();
+    }
+  });
+  const btnCloseIkurrinaEl = document.getElementById('btnCloseIkurrina');
+  if (btnCloseIkurrinaEl && ikurrinaEasterEggModal) {
+    btnCloseIkurrinaEl.addEventListener('click', () => {
+      ikurrinaEasterEggModal.classList.add('hidden');
+    });
+    ikurrinaEasterEggModal.addEventListener('click', (e) => {
+      if (e.target === ikurrinaEasterEggModal) ikurrinaEasterEggModal.classList.add('hidden');
+    });
+  }
 
   // Admin Modu Sekretua: Sakatu 3 aldiz jarraian goiko logoa API Gakoaren botoia agertzeko/ezkutatzeko
   const brandLogo = document.querySelector('.brand-logo');
@@ -1849,13 +1870,44 @@ function getNationalTeamCode(teamName) {
   return null;
 }
 
-function renderFlagHtml(teamName, large = false) {
-  const code = getNationalTeamCode(teamName);
+// Ikurriña SVG ofiziala (gorria #D52B1E, berdea #009B48, zuria #FFFFFF)
+const IKURRINA_SVG_DATA_URI =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 28'%3E%3Crect width='50' height='28' fill='%23D52B1E'/%3E%3Cpath d='M0 0 L50 28 M50 0 L0 28' stroke='%23009B48' stroke-width='4.5'/%3E%3Cpath d='M25 0 V28 M0 14 H50' stroke='%23FFFFFF' stroke-width='4.3'/%3E%3C/svg%3E";
+
+function renderFlagByCode(code, altText, large = false) {
   if (!code) return '<span class="career-flag-fallback">🌍</span>';
   const cls = large ? 'career-flag-img career-flag-lg' : 'career-flag-img';
+  if (code === 'ikurrina') {
+    return `<button type="button" class="ikurrina-trigger-btn" data-easter-ikurrina="1" title="Euskal Herria"><img src="${IKURRINA_SVG_DATA_URI}" alt="Ikurriña" class="${cls}" /></button>`;
+  }
   return `<img src="https://flagcdn.com/w40/${code}.png" srcset="https://flagcdn.com/w80/${code}.png 2x" alt="${escapeHtml(
-    teamName
+    altText || code.toUpperCase()
   )}" class="${cls}" loading="lazy" onerror="this.replaceWith(document.createTextNode('🌍'))" />`;
+}
+
+function renderFlagHtml(teamName, large = false) {
+  const code = getNationalTeamCode(teamName);
+  return renderFlagByCode(code, teamName, large);
+}
+
+function openIkurrinaEasterEgg() {
+  if (!ikurrinaEasterEggModal) return;
+  const waveEl = document.getElementById('ikurrinaWaveFlag');
+  if (waveEl && waveEl.childElementCount === 0) {
+    const slices = 20;
+    const html = [];
+    for (let i = 0; i < slices; i++) {
+      const pct = (i / (slices - 1)) * 100;
+      const delay = -(i * 0.085).toFixed(3);
+      html.push(
+        `<span class="ikurrina-wave-slice" style="background-image: url(&quot;${IKURRINA_SVG_DATA_URI}&quot;); background-position: ${pct.toFixed(
+          2
+        )}% 0; animation-delay: ${delay}s;"></span>`
+      );
+    }
+    waveEl.innerHTML = html.join('');
+  }
+  ikurrinaEasterEggModal.classList.remove('hidden');
 }
 
 function isSeniorNationalTeam(teamName) {
@@ -2002,10 +2054,17 @@ function openPlayerCareerModal(playerName, playerId = null) {
   const topFlightStints = allClubStints.filter(([t]) => isTopFlightClub(t));
   const clubsToShow = topFlightStints.length > 0 ? topFlightStints : allClubStints;
 
-  // Goiburuko bandera: selekzio absolutu nagusiarena (edo ⚽ debutatu ez badu)
-  if (nationalStints.length > 0) {
+  // Goiburuko bandera (Nazionalitatea):
+  // 1) EAE edo Nafarroan jaioa bada -> IKURRIÑA (klikagarria -> Easter Egg!)
+  // 2) Bestela, selekzio absolutuan debutatu badu -> selekzioaren bandera
+  // 3) Bestela (debutatu gabea) -> jokalariaren nazionalitatearen bandera (c)
+  if (profile.natCode === 'ikurrina') {
+    headerFlagEl.innerHTML = renderFlagByCode('ikurrina', 'Euskal Herria', true);
+  } else if (nationalStints.length > 0) {
     const primaryNat = nationalStints[nationalStints.length - 1][0];
     headerFlagEl.innerHTML = renderFlagHtml(primaryNat, true);
+  } else if (profile.natCode) {
+    headerFlagEl.innerHTML = renderFlagByCode(profile.natCode, profile.name, true);
   } else {
     headerFlagEl.textContent = '⚽';
   }

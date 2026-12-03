@@ -501,7 +501,7 @@ export async function loadPlayersDatabase() {
 
   localDbPromise = (async () => {
     try {
-      const resp = await fetch('./players-db.json?v=56');
+      const resp = await fetch('./players-db.json?v=59');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const raw = await resp.json();
       const teams = Array.isArray(raw.teams) ? raw.teams : [];
@@ -532,6 +532,7 @@ export async function loadPlayersDatabase() {
           tier: rp.t || 3,
           pop: rp.p || 10,
           disambig: rp.d || null,
+          natCode: rp.c || null,
           aliases,
           normAliases,
           normName,
@@ -593,7 +594,7 @@ export function getPlayerCareerProfile(playerName, playerId = null) {
   // 1. QID zehatza badugu (homonimoak bereizteko %100 zehatza)
   if (playerId && localDbState && localDbState.byId.has(playerId)) {
     const p = localDbState.byId.get(playerId);
-    return { id: p.id, name: p.name, stints: p.stints };
+    return { id: p.id, name: p.name, stints: p.stints, natCode: p.natCode || null };
   }
 
   // 2. Egiaztapenean erabilitako cachea (kanpoko jokalariak + desanbiguatuak barne!)
@@ -601,12 +602,24 @@ export function getPlayerCareerProfile(playerName, playerId = null) {
   if (key && parsedStintsCache.has(key)) {
     const cached = parsedStintsCache.get(key);
     if (cached?.stints?.length) {
-      return { id: cached.id || null, name: cached.canonicalName || playerName, stints: cached.stints };
+      const dbRef = cached.id && localDbState ? localDbState.byId.get(cached.id) : null;
+      return {
+        id: cached.id || null,
+        name: cached.canonicalName || playerName,
+        stints: cached.stints,
+        natCode: dbRef?.natCode || null
+      };
     }
   }
   for (const [, cached] of parsedStintsCache.entries()) {
     if (cached?.canonicalName && stripAccents(cached.canonicalName) === stripAccents(playerName) && cached.stints?.length) {
-      return { id: cached.id || null, name: cached.canonicalName, stints: cached.stints };
+      const dbRef = cached.id && localDbState ? localDbState.byId.get(cached.id) : null;
+      return {
+        id: cached.id || null,
+        name: cached.canonicalName,
+        stints: cached.stints,
+        natCode: dbRef?.natCode || null
+      };
     }
   }
 
@@ -614,13 +627,13 @@ export function getPlayerCareerProfile(playerName, playerId = null) {
   const dbMatches = resolveLocalDbCandidates(playerName);
   if (dbMatches.length > 0) {
     const p = dbMatches[0];
-    return { id: p.id, name: p.name, stints: p.stints };
+    return { id: p.id, name: p.name, stints: p.stints, natCode: p.natCode || null };
   }
 
   // 4. Azken fallback-a: VERIFIED_PLAYERS_DB
   const vKey = findPlayerInVerifiedDb(playerName);
   if (vKey && VERIFIED_PLAYERS_DB[vKey]) {
-    return { id: null, name: vKey, stints: VERIFIED_PLAYERS_DB[vKey] };
+    return { id: null, name: vKey, stints: VERIFIED_PLAYERS_DB[vKey], natCode: null };
   }
 
   return null;
